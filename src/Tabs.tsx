@@ -6,6 +6,7 @@ import { exercise, groupOf } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
 import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
 import { sessionStats, sessionWork, useStore, type State } from './store'
+import { takenIn } from './Supplements'
 import { distName, toDist, toU, unitName } from './units'
 
 const DAY_MS = 864e5
@@ -135,6 +136,9 @@ function aiPrompt(state: State, question: string): string {
         ])
       : ['None logged yet, so base the answer on the program.']),
   ]
+  if (state.bodyKg) lines.push('', `Body weight: ${num(toU(state.bodyKg))} ${unitName()}`)
+  if (state.supplements.length)
+    lines.push('', 'SUPPLEMENTS (days taken out of the last 30)', ...state.supplements.map((s) => `- ${s.name}${s.dose ? `, ${s.dose}` : ''}: ${takenIn(state, s.id, 30)}`))
   if (recent.length)
     lines.push(
       '',

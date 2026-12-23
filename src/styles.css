@@ -1138,3 +1138,84 @@ h2.rule::after {
   width: auto;
 }
 
+
+/* ---- body figure v2 ---- */
+.body-detail {
+  fill: #454d5a;
+}
+.muscle {
+  fill: #505968;
+  stroke-width: 0.9;
+}
+.bodywrap {
+  position: relative;
+}
+.segment.layer {
+  width: max-content;
+  margin: 0 auto 8px;
+}
+.segment.layer button {
+  padding: 5px 14px;
+  font-size: 12px;
+}
+
+/* ---- supplements ---- */
+.supp {
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+}
+.check {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: transparent;
+  font-size: 18px;
+}
+.check.on {
+  background: #22a55a;
+  border-color: #22a55a;
+  color: #fff;
+}
+.supp-name {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+}
+.week {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.week i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.week i.on {
+  background: #22a55a;
+}
+.supp-edit {
+  padding: 4px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.chips.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.bodyweight label {
+  max-width: 150px;
+}
+nav button {
+  font-size: 13px;
+  padding-left: 2px;
+  padding-right: 2px;
+}

@@ -4,11 +4,12 @@ import type { Day } from './data/program'
 import { CardioSheet, ImportTextSheet, SettingsSheet } from './Settings'
 import { CustomSheet, ExerciseSheet, PickerSheet } from './Sheets'
 import { setUnit } from './units'
+import { SupplementsTab } from './Supplements'
 import { LogTab, MusclesTab } from './Tabs'
 import { WorkoutsTab } from './Workout'
 import { Ctx, load, save, type Sheet, type State, type Store } from './store'
 
-const TABS = ['workouts', 'muscles', 'log'] as const
+const TABS = ['workouts', 'muscles', 'supplements', 'log'] as const
 type Tab = (typeof TABS)[number]
 
 export function App() {
@@ -58,6 +59,7 @@ export function App() {
         <main>
           {tab === 'workouts' && <WorkoutsTab />}
           {tab === 'muscles' && <MusclesTab />}
+          {tab === 'supplements' && <SupplementsTab />}
           {tab === 'log' && <LogTab />}
         </main>
 

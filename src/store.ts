@@ -40,6 +40,15 @@ export interface Progression {
   /** Weight step in kg. */
   inc: number
 }
+export interface Supplement {
+  id: string
+  /** Library key, so the advice can recognise common supplements. */
+  kind?: string
+  name: string
+  dose: string
+  when: 'daily' | 'pre' | 'post' | 'bed'
+}
+
 export interface State {
   program: Day[]
   custom: Record<string, Exercise>
@@ -50,6 +59,11 @@ export interface State {
   prefill: 'any' | 'same' | 'template'
   unit: Unit
   progression: Progression
+  supplements: Supplement[]
+  /** Supplement ids ticked per local day, keyed YYYY-MM-DD. */
+  intake: Record<string, string[]>
+  /** Body weight in kg, 0 when not entered. */
+  bodyKg: number
 }
 
 const KEY = 'gym-programmer-v1'
@@ -67,6 +81,9 @@ export function normalise(s: Partial<State> | null): State {
     prefill: s?.prefill ?? 'same',
     unit: s?.unit === 'lb' ? 'lb' : 'kg',
     progression: { model: 'none', min: 8, max: 12, inc: 2.5, ...s?.progression },
+    supplements: Array.isArray(s?.supplements) ? s.supplements : [],
+    intake: s?.intake ?? {},
+    bodyKg: typeof s?.bodyKg === 'number' ? s.bodyKg : 0,
   }
 }
 

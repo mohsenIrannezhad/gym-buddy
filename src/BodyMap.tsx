@@ -1,4 +1,5 @@
-import { BACK, FRONT, HAND, HEAD, SILHOUETTE, type Shape } from './data/bodyShapes'
+import { useState } from 'react'
+import { BACK, DEEP_BACK, DEEP_FRONT, DETAIL_BACK, DETAIL_FRONT, FRONT, HEAD, SILHOUETTE, VIEWBOX, type Shape } from './data/bodyShapes'
 import type { MuscleId } from './data/muscles'
 
 interface Props {
@@ -6,39 +7,49 @@ interface Props {
   picked?: MuscleId | null
   onPick?: (m: MuscleId) => void
 }
+type View = Props & { shapes: Shape[]; detail?: string[] }
 
-function Half({ shapes, fill, picked, onPick }: Props & { shapes: Shape[] }) {
+const MIRROR = 'translate(200 0) scale(-1 1)'
+
+function Half({ shapes, detail = [], fill, picked, onPick }: View) {
   return (
     <>
-      {SILHOUETTE.map((d) => (
-        <path key={d} d={d} className="body-base" />
-      ))}
-      <ellipse {...HAND} className="body-base" />
-      {shapes.map(([m, d]) => (
-        <path
-          key={d}
-          d={d}
-          className={'muscle' + (picked === m ? ' picked' : '') + (onPick ? ' tappable' : '')}
-          style={{ fill: fill(m) }}
-          onClick={onPick && (() => onPick(m))}
-        />
-      ))}
+      <path d={SILHOUETTE} className="body-base" />
+      <g clipPath="url(#gb-body)">
+        {detail.map((d) => (
+          <path key={d} d={d} className="body-detail" />
+        ))}
+        {shapes.map(([m, d, name]) => (
+          <path
+            key={d}
+            d={d}
+            className={'muscle' + (picked === m ? ' picked' : '') + (onPick ? ' tappable' : '')}
+            style={{ fill: fill(m) }}
+            onClick={onPick && (() => onPick(m))}
+          >
+            <title>{name}</title>
+          </path>
+        ))}
+      </g>
     </>
   )
 }
 
-function Figure(props: Props & { shapes: Shape[]; label: string }) {
+function Body(props: View) {
   return (
-    <figure>
-      <svg viewBox="24 4 152 420" role="img" aria-label={props.label + ' muscles'}>
-        <ellipse {...HEAD} className="body-base" />
+    <>
+      <defs>
+        <clipPath id="gb-body">
+          <path d={SILHOUETTE} />
+        </clipPath>
+      </defs>
+      <path d={HEAD} className="body-base" />
+      <path d={HEAD} className="body-base" transform={MIRROR} />
+      <Half {...props} />
+      <g transform={MIRROR}>
         <Half {...props} />
-        <g transform="translate(200 0) scale(-1 1)">
-          <Half {...props} />
-        </g>
-      </svg>
-      <figcaption>{props.label}</figcaption>
-    </figure>
+      </g>
+    </>
   )
 }
 
@@ -47,23 +58,46 @@ export function MiniMap({ fill }: { fill: Props['fill'] }) {
   return (
     <span className="minimap" aria-hidden="true">
       {[FRONT, BACK].map((shapes, i) => (
-        <svg viewBox="24 4 152 420" key={i}>
-          <ellipse {...HEAD} className="body-base" />
-          <Half fill={fill} shapes={shapes} />
-          <g transform="translate(200 0) scale(-1 1)">
-            <Half fill={fill} shapes={shapes} />
-          </g>
+        <svg viewBox={VIEWBOX} key={i}>
+          <Body fill={fill} shapes={shapes} />
         </svg>
       ))}
     </span>
   )
 }
 
+/** Front and back figure with a switch between the surface muscles and the layer beneath them. */
 export function BodyMap(props: Props) {
+  const [deep, setDeep] = useState(false)
+  const views: [string, Shape[], string[]][] = deep
+    ? [
+        ['Front, deep', DEEP_FRONT, []],
+        ['Back, deep', DEEP_BACK, []],
+      ]
+    : [
+        ['Front', FRONT, DETAIL_FRONT],
+        ['Back', BACK, DETAIL_BACK],
+      ]
   return (
-    <div className="bodymap">
-      <Figure {...props} shapes={FRONT} label="Front" />
-      <Figure {...props} shapes={BACK} label="Back" />
+    <div className="bodywrap">
+      <div className="segment layer" role="group" aria-label="Muscle layer">
+        <button className={deep ? '' : 'on'} onClick={() => setDeep(false)}>
+          Surface
+        </button>
+        <button className={deep ? 'on' : ''} onClick={() => setDeep(true)}>
+          Deep
+        </button>
+      </div>
+      <div className="bodymap">
+        {views.map(([label, shapes, detail]) => (
+          <figure key={label}>
+            <svg viewBox={VIEWBOX} role="img" aria-label={label + ' muscles'}>
+              <Body {...props} shapes={shapes} detail={detail} />
+            </svg>
+            <figcaption>{label}</figcaption>
+          </figure>
+        ))}
+      </div>
     </div>
   )
 }
