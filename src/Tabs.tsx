@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { BarChart, DotGrid } from './Chart'
-import { dayWork, eff, recommend, tally, type Work } from './analysis'
-import { exercise } from './data/exercises'
+import { dayWork, eff, recommend, roleFill, tally, type Work } from './analysis'
+import { MiniMap } from './BodyMap'
+import { exercise, groupOf } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
 import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
 import { defaultProgram, normalise, sessionStats, sessionWork, useStore, type State } from './store'
@@ -99,6 +100,9 @@ const weekStart = (t: number) => {
 const dayKey = (t: number | Date) => new Date(t).toDateString()
 const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`)
 
+/** Fixed colour per body area (validated categorical palette for the dark surface). */
+const GROUP_COLOR: Record<string, string> = { Chest: '#338ced', Back: '#e76624', Shoulders: '#00a888', Arms: '#d28e05', Core: '#e24d8b', Legs: '#0aac23' }
+
 const PREFILL: [State['prefill'], string, string][] = [
   ['any', 'Any workout', 'Last session in which you did the exercise.'],
   ['same', 'Same workout', 'Last session of the same workout.'],
@@ -106,22 +110,45 @@ const PREFILL: [State['prefill'], string, string][] = [
 ]
 
 export function LogTab() {
-  const { state, set, edit } = useStore()
+  const { state, set, edit, open: openSheet } = useStore()
+  const [more, setMore] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState('13')
+  const first = state.sessions[0]?.start ?? Date.now()
+  const span = period === 'all' ? Math.min(104, Math.max(13, Math.ceil((Date.now() - first) / (7 * 864e5)) + 1)) : Number(period)
 
-  // Weekly volume for the last 10 weeks; the label is the month name on the first week that starts in it.
-  const weeks = Array.from({ length: 10 }, (_, i) => {
+  // Weekly totals for the chosen period; the label is the month name on the first week that starts in it.
+  const weeks = Array.from({ length: span }, (_, i) => {
     const from = weekStart(Date.now())
-    from.setDate(from.getDate() - 7 * (9 - i))
+    from.setDate(from.getDate() - 7 * (span - 1 - i))
     const to = new Date(from)
     to.setDate(to.getDate() + 7)
-    const kg = state.sessions
+    const done = state.sessions
       .filter((s) => s.start >= from.getTime() && s.start < to.getTime())
-      .reduce((n, s) => n + sessionStats(s).volume, 0)
-    return { x: i === 0 || from.getDate() <= 7 ? from.toLocaleDateString(undefined, { month: 'short' }) : '', v: Math.round(kg / 100) / 10 }
+      .flatMap((s) => s.items.flatMap((it) => it.sets.filter((x) => x.done)))
+    const kg = done.reduce((n, x) => n + x.kg * x.reps, 0)
+    const reps = done.reduce((n, x) => n + x.reps, 0)
+    const end = new Date(to.getTime() - 864e5)
+    const dm = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    const monthStart = from.getDate() <= 7 && (span <= 26 || from.getMonth() % 3 === 0)
+    return {
+      from: from.getTime(),
+      title: `${dm(from)} – ${dm(end)} ${end.getFullYear()}`,
+      x: (i === 0 && span <= 26) || monthStart ? from.toLocaleDateString(undefined, { month: 'short' }) : '',
+      v: Math.round(kg / 100) / 10,
+      avg: reps ? Math.round((kg / reps) * 10) / 10 : 0,
+    }
   })
+
+  // Working sets per exercise and per body area (by primary muscle) in the chosen period.
+  const counts = new Map<string, number>()
+  for (const s of state.sessions.filter((x) => x.start >= weeks[0].from))
+    for (const w of sessionWork(s)) if (w.sets) counts.set(w.exerciseId, (counts.get(w.exerciseId) ?? 0) + w.sets)
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])
+  const totalSets = top.reduce((n, x) => n + x[1], 0)
+  const areas = GROUPS.map((g) => ({ g, v: top.filter(([id]) => groupOf(exercise(id)) === g).reduce((n, x) => n + x[1], 0) }))
 
   const dayNames = [...new Map(state.sessions.map((s) => [s.dayId, s.dayName])).entries()]
   const query = q.trim().toLowerCase()
@@ -172,12 +199,57 @@ export function LogTab() {
       </div>
 
       <h2 className="rule">Trends</h2>
+      <Chips value={period} onChange={setPeriod} options={[['13', '3 months'], ['26', '6 months'], ['52', 'Year'], ['all', 'All']]} />
       <div className="card">
         <h3>
           Volume <span className="muted normal">tonnes lifted per week</span>
         </h3>
-        <BarChart label="Tonnes lifted per week, last 10 weeks" bars={weeks} />
+        <BarChart key={period} label="Tonnes lifted per week" unit="tonnes" bars={weeks} />
       </div>
+      <div className="card">
+        <h3>
+          Strength <span className="muted normal">average weight per rep, kg</span>
+        </h3>
+        <BarChart key={period} label="Average weight per rep by week" unit="kg per rep" bars={weeks.map((w) => ({ ...w, v: w.avg }))} />
+      </div>
+
+      {totalSets > 0 && (
+        <>
+          <h2 className="rule">Most performed, sets</h2>
+          <div className="card">
+            <div className="stack" role="img" aria-label="Share of working sets by body area">
+              {areas
+                .filter((a) => a.v > 0)
+                .map((a) => (
+                  <span key={a.g} style={{ flexGrow: a.v, background: GROUP_COLOR[a.g] }} />
+                ))}
+            </div>
+            <div className="stack-legend">
+              {areas.map((a) => (
+                <span key={a.g}>
+                  <span className="dot" style={{ background: GROUP_COLOR[a.g] }} />
+                  {a.g} <span className="muted">{Math.round((a.v / totalSets) * 100)}%</span>
+                </span>
+              ))}
+            </div>
+            <p className="muted small">Working sets, counted for the primary muscle group only.</p>
+          </div>
+          <div className="card list">
+            {top.slice(0, more ? 30 : 5).map(([id, n]) => (
+              <button className="row link" key={id} onClick={() => openSheet({ k: 'exercise', id, first: 'history' })}>
+                <MiniMap fill={roleFill(exercise(id))} />
+                <span className="grow">{exercise(id).name}</span>
+                <span className="muted">{n} ›</span>
+              </button>
+            ))}
+            {top.length > 5 && (
+              <button className="row link accent centre-text" onClick={() => setMore(!more)}>
+                {more ? 'Show fewer' : 'Show more'}
+              </button>
+            )}
+          </div>
+        </>
+      )}
 
       <h2 className="rule">
         {state.sessions.length} session{state.sessions.length === 1 ? '' : 's'}

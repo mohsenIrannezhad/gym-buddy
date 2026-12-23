@@ -1017,3 +1017,48 @@ h2.rule::after {
 .xcard .row .pill + .pill {
   margin-left: -2px;
 }
+
+.chart .headline {
+  fill: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.chart .bar-mark {
+  opacity: 0.75;
+}
+.chart .bar-mark.on {
+  opacity: 1;
+}
+.card > .muted.small:last-child {
+  margin-bottom: 0;
+}
+
+/* Share of sets by body area */
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 4px 0 12px;
+}
+.stack span {
+  min-width: 3px;
+}
+.stack-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.stack-legend .dot {
+  margin-right: 8px;
+}
+.centre-text {
+  justify-content: center;
+}
+.card.list .minimap {
+  width: 48px;
+  height: 48px;
+  background: var(--bg);
+}

@@ -62,42 +62,57 @@ export function LineChart({ points, unit, label }: { points: { x: string; v: num
   )
 }
 
-/** Single-series bars with the value written above each bar. */
-export function BarChart({ bars, label }: { bars: { x: string; v: number }[]; label: string }) {
-  const H = 120
-  const pad = { l: 6, r: 6, t: 18, b: 20 }
+/**
+ * Single-series bars. Tap or hover a bar to read it in the headline; with few bars
+ * the value is also written above each one.
+ */
+export function BarChart({ bars, label, unit }: { bars: { x: string; v: number; title?: string }[]; label: string; unit: string }) {
+  const [sel, setSel] = useState<number | null>(null)
+  const H = 150
+  const pad = { l: 6, r: 6, t: 46, b: 20 }
   const max = Math.max(1, ...bars.map((b) => b.v))
   const slot = (W - pad.l - pad.r) / bars.length
-  const bw = Math.min(24, slot - 6)
+  const bw = Math.max(2, Math.min(24, slot - (slot > 10 ? 6 : 2)))
   const base = H - pad.b
+  // Until a bar is picked, the headline reads the most recent week that has data.
+  const shown = sel ?? Math.max(0, bars.map((b) => b.v > 0).lastIndexOf(true))
+  const few = bars.length <= 12
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label={label} onMouseLeave={() => setSel(null)}>
+      <text x={W - pad.r} y={16} textAnchor="end" className="headline">
+        {fmt(bars[shown].v)} <tspan className="tick">{unit}</tspan>
+      </text>
+      <text x={W - pad.r} y={30} textAnchor="end" className="tick">
+        {bars[shown].title}
+      </text>
       <line x1={pad.l} x2={W - pad.r} y1={base} y2={base} className="grid" />
       {bars.map((b, i) => {
         const h = (b.v / max) * (base - pad.t)
         const x = pad.l + slot * i + (slot - bw) / 2
-        const r = Math.min(4, h)
+        const r = Math.min(4, h, bw / 2)
         return (
           <g key={i}>
             {b.v > 0 && (
               <path
                 d={`M${x},${base} v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} Z`}
-                className="bar-mark"
+                className={i === shown ? 'bar-mark on' : 'bar-mark'}
               />
             )}
-            <text x={x + bw / 2} y={base - h - 5} textAnchor="middle" className="value">
-              {b.v > 0 ? b.v : ''}
-            </text>
-            <text x={x + bw / 2} y={H - 5} textAnchor="middle" className="tick">
+            {few && b.v > 0 && (
+              <text x={x + bw / 2} y={base - h - 5} textAnchor="middle" className="value">
+                {fmt(b.v)}
+              </text>
+            )}
+            <text x={x} y={H - 5} className="tick">
               {b.x}
             </text>
+            <rect x={pad.l + slot * i} y={pad.t - 10} width={slot} height={base - pad.t + 10} fill="transparent" onMouseEnter={() => setSel(i)} onClick={() => setSel(i)} />
           </g>
         )
       })}
     </svg>
   )
 }
-
 /** Calendar of the last 14 weeks: one column per week, one row per weekday, filled where a workout was logged. */
 export function DotGrid({ days, label }: { days: Set<string>; label: string }) {
   const WEEKS = 14

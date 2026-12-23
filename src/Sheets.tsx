@@ -72,6 +72,15 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
         <dd>{names(e.involved)}</dd>
       </dl>
       {e.note && <p className="muted">{e.note}</p>}
+      <button
+        className="pill"
+        onClick={() => {
+          const name = prompt('Exercise name', e.name)?.trim()
+          if (name) set((s) => ({ ...s, custom: { ...s.custom, [id]: { ...e, name } } }))
+        }}
+      >
+        Rename exercise
+      </button>
 
       {item && day && (
         <>

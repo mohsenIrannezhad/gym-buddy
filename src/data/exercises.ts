@@ -113,15 +113,15 @@ export type ExerciseId = keyof typeof EXERCISES
 const UNKNOWN: Exercise = { name: 'Unknown exercise', primary: [], secondary: [], involved: [] }
 let custom: Record<string, Exercise> = {}
 
-/** Exercises the user created; kept in app state and registered here on every render. */
+/** Exercises the user created or renamed; kept in app state and registered here on every render. They override the built-in ones. */
 export const setCustomExercises = (c: Record<string, Exercise>) => {
   custom = c
 }
 export const exercise = (id: string): Exercise =>
-  (EXERCISES as Record<string, Exercise>)[id] ?? custom[id] ?? UNKNOWN
+  custom[id] ?? (EXERCISES as Record<string, Exercise>)[id] ?? UNKNOWN
 
 export const allExercises = (): [string, Exercise][] =>
-  [...Object.entries(EXERCISES as Record<string, Exercise>), ...Object.entries(custom)].sort((a, b) =>
+  Object.entries({ ...(EXERCISES as Record<string, Exercise>), ...custom }).sort((a, b) =>
     a[1].name.localeCompare(b[1].name),
   )
 
