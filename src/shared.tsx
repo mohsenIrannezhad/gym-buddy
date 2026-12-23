@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
 import { eff, heatFill, ROLE_COLOR, ROLE_LABEL, tally, type Work } from './analysis'
 import { distName, fromU, toDist, toU, unitName } from './units'
@@ -54,6 +54,43 @@ const nextTag = (s: AnySet): Partial<AnySet> =>
  * The set table used for logging a workout and for editing the plan:
  * set | kg | reps | tag | last column (tick when logging, remove when planning).
  */
+const SWIPE = 92
+/** A row that slides left under the finger to uncover an action button on its right. */
+function SwipeRow({ open, onOpen, action, children }: { open: boolean; onOpen: (open: boolean) => void; action: ReactNode; children: ReactNode }) {
+  const start = useRef<{ x: number; y: number; base: number; side: boolean | null } | null>(null)
+  const [drag, setDrag] = useState<number | null>(null)
+  const x = drag ?? (open ? -SWIPE : 0)
+  return (
+    <div
+      className="st-swipe"
+      onTouchStart={(e) => (start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, base: open ? -SWIPE : 0, side: null })}
+      onTouchMove={(e) => {
+        const s = start.current
+        if (!s) return
+        const dx = e.touches[0].clientX - s.x
+        const dy = e.touches[0].clientY - s.y
+        // Decide once whether this is a sideways swipe or a vertical scroll.
+        if (s.side === null && Math.abs(dx) + Math.abs(dy) > 8) s.side = Math.abs(dx) > Math.abs(dy)
+        if (s.side) setDrag(Math.max(-SWIPE, Math.min(0, s.base + dx)))
+      }}
+      onTouchEnd={() => {
+        if (drag !== null) onOpen(drag < -SWIPE / 2)
+        setDrag(null)
+        start.current = null
+      }}
+      onTouchCancel={() => {
+        setDrag(null)
+        start.current = null
+      }}
+    >
+      {action}
+      <div className="st-slide" style={{ transform: `translateX(${x}px)`, transition: drag === null ? 'transform 0.18s' : 'none' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export function SetTable(p: {
   sets: AnySet[]
   onChange: (j: number, change: Partial<AnySet>) => void
@@ -61,6 +98,7 @@ export function SetTable(p: {
   onRemove?: (j: number) => void
   onAdd: () => void
 }) {
+  const [swiped, setSwiped] = useState<number | null>(null)
   return (
     <>
       <div className="settable">
@@ -73,7 +111,26 @@ export function SetTable(p: {
         </div>
         <div className="st-body">
           {p.sets.map((s, j) => (
-            <div className={'st-row' + (s.done ? ' done' : '')} key={j}>
+            <SwipeRow
+              key={j}
+              open={swiped === j}
+              onOpen={(o) => setSwiped(o ? j : null)}
+              action={
+                <button
+                  className="st-remove"
+                  tabIndex={swiped === j ? 0 : -1}
+                  disabled={p.sets.length === 1}
+                  onClick={() => {
+                    setSwiped(null)
+                    p.onRemove?.(j)
+                  }}
+                  aria-label={`Remove set ${j + 1}`}
+                >
+                  Remove
+                </button>
+              }
+            >
+            <div className={'st-row' + (s.done ? ' done' : '')}>
               <span className="st-no">{s.warm ? 'W' : j + 1}</span>
               <NumInput decimal value={toU(s.kg)} onChange={(n) => p.onChange(j, { kg: fromU(n) })} />
               <NumInput value={s.reps} onChange={(n) => p.onChange(j, { reps: n })} />
@@ -85,11 +142,10 @@ export function SetTable(p: {
                   ✓
                 </button>
               ) : (
-                <button className="st-check" disabled={p.sets.length === 1} onClick={() => p.onRemove?.(j)} aria-label={`Remove set ${j + 1}`}>
-                  −
-                </button>
+                <span />
               )}
             </div>
+            </SwipeRow>
           ))}
         </div>
       </div>

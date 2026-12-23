@@ -1366,3 +1366,39 @@ a.pill {
 .facts.stats td:last-child {
   max-width: 55%;
 }
+
+/* ---- swipe a set left to remove it ---- */
+.st-swipe {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  touch-action: pan-y;
+}
+.st-swipe:first-child {
+  border-top: 0;
+}
+.st-body .st-swipe .st-row {
+  border-top: 0;
+}
+.st-slide {
+  position: relative;
+  background: var(--card);
+  will-change: transform;
+}
+.st-remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 92px;
+  background: #e5484d;
+  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+  border: 0;
+  border-radius: 0;
+}
+.st-remove:disabled {
+  background: #4a5261;
+  color: #98a1b0;
+}
