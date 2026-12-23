@@ -196,7 +196,7 @@ const agoText = (t: number | undefined) => {
 
 /** One day of the program: the plan is edited in place and started from here. */
 function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
-  const { state, set, edit, open } = useStore()
+  const { state, set, edit, open, setRestEnd } = useStore()
   const index = state.program.indexOf(day)
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -280,6 +280,15 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
           note={it.note}
           onSets={(fn) => setItem(i, (x) => ({ ...x, sets: fn(x.sets) }))}
           onNote={(note) => setItem(i, (x) => ({ ...x, note: note || undefined }))}
+          // Ticking a set in the plan starts the workout with that set already done.
+          onTick={(j) => {
+            set((x) => {
+              if (x.active) return x
+              const s = startSession(day, x)
+              return { ...x, active: { ...s, items: s.items.map((y, a) => (a !== i ? y : { ...y, sets: y.sets.map((z, b) => (b !== j ? z : { ...z, done: true })) })) } }
+            })
+            if (state.restSec) setRestEnd(Date.now() + state.restSec * 1000)
+          }}
           onOpen={(first) => open({ k: 'exercise', id: it.exerciseId, at: { dayId: day.id, index: i }, first })}
           blank={(last) => ({ ...last, warm: false, tag: undefined })}
         />
