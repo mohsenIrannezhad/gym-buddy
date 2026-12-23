@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BodyMap } from './BodyMap'
-import { ExerciseCard, ReorderList, swap } from './Cards'
+import { CardioCard, ExerciseCard, ReorderList, swap } from './Cards'
+import { unitName } from './units'
 import { dayWork, daySets, heatFill, tally } from './analysis'
 import { exercise } from './data/exercises'
 import type { Day, ProgramItem } from './data/program'
@@ -112,6 +113,7 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
       />
       <RestSelect />
 
+      {!editing && <CardioCard list={s.cardio ?? []} onChange={(cardio) => update((x) => ({ ...x, cardio }))} />}
       {editing && (
         <ReorderList
           ids={s.items.map((it) => it.exerciseId)}
@@ -127,7 +129,8 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
             exerciseId={it.exerciseId}
             sets={it.sets}
             note={it.note}
-            info={prev ? `Last ${shortDate(prev.t)}: ${prev.sets.map(setText).join(' ')}` : undefined}
+            info={prev ? `Last ${shortDate(prev.t)}: ${prev.sets.map(setText).join(' ')} (${unitName()}×reps)` : undefined}
+            hint={it.hint}
             onSets={(fn) => setItem(i, (x) => ({ ...x, sets: fn(x.sets) }))}
             onNote={(note) => setItem(i, (x) => ({ ...x, note }))}
             onTick={(j, done) => {
@@ -261,6 +264,7 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
         {day.items.length} exercises · {daySets(day)} working sets · day {index + 1} of {state.program.length} in the rotation
       </p>
 
+      {!editing && <CardioCard list={day.cardio ?? []} onChange={(cardio) => setDay((d) => ({ ...d, cardio: cardio.length ? cardio : undefined }))} />}
       {editing && (
         <ReorderList
           ids={day.items.map((it) => it.exerciseId)}
@@ -311,7 +315,7 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
           className="primary"
           disabled={day.items.length === 0}
           onClick={() => {
-            set((x) => ({ ...x, active: startSession(day, x.sessions, x.prefill) }))
+            set((x) => ({ ...x, active: startSession(day, x) }))
             window.scrollTo(0, 0)
           }}
         >
@@ -323,7 +327,7 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
 }
 
 export function WorkoutsTab() {
-  const { state, set, edit, setRestEnd } = useStore()
+  const { state, set, edit, open, setRestEnd } = useStore()
   const [finished, setFinished] = useState<Session | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const upNext = nextDay(state.program, state.sessions)
@@ -334,7 +338,7 @@ export function WorkoutsTab() {
       <Active
         s={state.active}
         onFinish={(a) => {
-          if (sessionStats(a).sets === 0 && !confirm('No sets are ticked. Finish anyway?')) return
+          if (sessionStats(a).sets === 0 && !a.cardio?.length && !confirm('No sets are ticked. Finish anyway?')) return
           const done = { ...a, end: Date.now(), note: a.note?.trim() || undefined }
           set((x) => ({ ...x, sessions: [...x.sessions, done], active: null }))
           setRestEnd(0)
@@ -365,6 +369,9 @@ export function WorkoutsTab() {
     <>
       <div className="row">
         <h1 className="grow">Workouts</h1>
+        <button className="pill big" onClick={() => open({ k: 'settings' })} aria-label="Settings">
+          ⚙
+        </button>
         <button
           className="pill big"
           aria-label="Add a workout"

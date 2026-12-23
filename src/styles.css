@@ -1062,3 +1062,79 @@ h2.rule::after {
   height: 48px;
   background: var(--bg);
 }
+
+/* ---- settings, cardio, import ---- */
+.setting {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 12px;
+}
+.setting:last-child {
+  border-bottom: 0;
+}
+.segment.small {
+  width: auto;
+  flex: none;
+}
+.segment.small button {
+  padding: 6px 14px;
+}
+.fields {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  flex: 1 1 70px;
+  min-width: 0;
+}
+.fields input,
+.fields select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.card.flat {
+  background: transparent;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.sample {
+  white-space: pre-wrap;
+  font: 12px/1.5 ui-monospace, Consolas, monospace;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.badge.new {
+  background: var(--accent);
+  color: #fff;
+}
+.block {
+  display: block;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.normal {
+  font-weight: 400;
+}
+
+.fields > select {
+  flex: 1 1 90px;
+  width: auto;
+}
+

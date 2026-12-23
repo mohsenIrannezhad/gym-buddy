@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BodyMap } from './BodyMap'
-import { eff, heatFill, ROLE_COLOR, tally, type Work } from './analysis'
+import { eff, heatFill, ROLE_COLOR, ROLE_LABEL, tally, type Work } from './analysis'
+import { distName, fromU, toDist, toU, unitName } from './units'
 import { exercise } from './data/exercises'
 import { MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
 import type { Day } from './data/program'
@@ -11,7 +12,7 @@ export const fmtDate = (t: number) =>
 export const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 export const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
 export const setText = (s: { reps: number; kg: number; warm?: boolean }) =>
-  `${s.warm ? 'w ' : ''}${s.reps}×${num(s.kg)}`
+  `${s.warm ? 'w' : ''}${num(toU(s.kg))}×${s.reps}`
 
 /** Number field that can be emptied while typing; reports 0 for an empty field. */
 export function NumInput({ value, onChange, decimal }: { value: number; onChange: (n: number) => void; decimal?: boolean }) {
@@ -65,7 +66,7 @@ export function SetTable(p: {
       <div className="settable">
         <div className="st-row st-head">
           <span>set</span>
-          <span>kg</span>
+          <span>{unitName()}</span>
           <span>reps</span>
           <span>tag</span>
           <span>{p.onTick ? '✓' : ''}</span>
@@ -74,7 +75,7 @@ export function SetTable(p: {
           {p.sets.map((s, j) => (
             <div className={'st-row' + (s.done ? ' done' : '')} key={j}>
               <span className="st-no">{s.warm ? 'W' : j + 1}</span>
-              <NumInput decimal value={s.kg} onChange={(n) => p.onChange(j, { kg: n })} />
+              <NumInput decimal value={toU(s.kg)} onChange={(n) => p.onChange(j, { kg: fromU(n) })} />
               <NumInput value={s.reps} onChange={(n) => p.onChange(j, { reps: n })} />
               <button className={tagLabel(s) ? 'st-tag set' : 'st-tag'} onClick={() => p.onChange(j, nextTag(s))}>
                 {tagLabel(s) || 'tag'}
@@ -105,7 +106,7 @@ export function Legend() {
       {(['primary', 'secondary', 'involved'] as const).map((r) => (
         <span key={r}>
           <span className="dot" style={{ background: ROLE_COLOR[r] }} />
-          {r}
+          {ROLE_LABEL[r]}
         </span>
       ))}
     </div>
@@ -163,7 +164,7 @@ export function MuscleOverview({ work }: { work: Work[] }) {
               <span className="dot" style={{ background: ROLE_COLOR[h.role] }} />
               <span className="grow">{h.name}</span>
               <span className="muted nowrap">
-                {h.sets} sets · {h.role}
+                {h.sets} sets · {ROLE_LABEL[h.role].toLowerCase()}
               </span>
             </div>
           ))}
@@ -172,7 +173,7 @@ export function MuscleOverview({ work }: { work: Work[] }) {
       <div className="card">
         <div className="row head">
           <span className="grow">Muscle</span>
-          <span>Primary / secondary sets</span>
+          <span>Prime mover / synergist sets</span>
         </div>
         {rows.map((m) => (
           <button className={'row bar-row' + (picked === m ? ' on' : '')} key={m} onClick={() => toggle(m)}>
@@ -205,8 +206,8 @@ export function SessionSummary({ s, detail }: { s: Session; detail?: boolean }) 
           <span>sets</span>
         </div>
         <div>
-          <b>{Math.round(st.volume).toLocaleString()}</b>
-          <span>kg lifted</span>
+          <b>{Math.round(toU(st.volume)).toLocaleString()}</b>
+          <span>{unitName()} lifted</span>
         </div>
         <div>
           <b>{st.minutes}</b>
@@ -222,13 +223,19 @@ export function SessionSummary({ s, detail }: { s: Session; detail?: boolean }) 
             <div className="row" key={r.exerciseId}>
               <span className="grow">{exercise(r.exerciseId).name}</span>
               <span className="muted nowrap">
-                {r.reps} × {num(r.kg)} kg
+                {num(toU(r.kg))} {unitName()} × {r.reps}
               </span>
             </div>
           ))}
         </div>
       )}
       {s.note && <p className="note">{s.note}</p>}
+      {s.cardio?.map((c, i) => (
+        <p className="note" key={i}>
+          Cardio: {c.kind}, {c.minutes} min
+          {c.km > 0 && `, ${toDist(c.km)} ${distName()}`}
+        </p>
+      ))}
       <MuscleOverview work={sessionWork(s)} />
       {detail && (
         <div className="card">
@@ -243,7 +250,7 @@ export function SessionSummary({ s, detail }: { s: Session; detail?: boolean }) 
                       .filter((x) => x.done)
                       .map(setText)
                       .join('  ')}{' '}
-                    kg
+                    ({unitName()} × reps)
                   </span>
                 </span>
               </div>

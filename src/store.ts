@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
 import type { Exercise } from './data/exercises'
-import { DEFAULT_PROGRAM, type Day } from './data/program'
+import { DEFAULT_PROGRAM, type Cardio, type Day } from './data/program'
+import { toU, unitName, type Unit } from './units'
 
 export interface SessionSet {
   reps: number
@@ -13,6 +14,8 @@ export interface SessionSet {
 export interface SessionItem {
   exerciseId: string
   note?: string
+  /** What the progression model changed against last time, shown while logging. */
+  hint?: string
   sets: SessionSet[]
 }
 export interface Session {
@@ -23,6 +26,19 @@ export interface Session {
   end?: number
   note?: string
   items: SessionItem[]
+  cardio?: Cardio[]
+}
+/**
+ * How the next workout is made harder than the last one.
+ * double: add a rep per set until the top of the rep range, then add weight and drop to the bottom.
+ * linear: add weight every time all sets of the exercise were completed.
+ */
+export interface Progression {
+  model: 'none' | 'double' | 'linear'
+  min: number
+  max: number
+  /** Weight step in kg. */
+  inc: number
 }
 export interface State {
   program: Day[]
@@ -32,6 +48,8 @@ export interface State {
   restSec: number
   /** Where a new workout's sets come from: the last session of any workout, of the same workout, or the plan. */
   prefill: 'any' | 'same' | 'template'
+  unit: Unit
+  progression: Progression
 }
 
 const KEY = 'gym-programmer-v1'
@@ -47,6 +65,8 @@ export function normalise(s: Partial<State> | null): State {
     active: s?.active ?? null,
     restSec: typeof s?.restSec === 'number' ? s.restSec : 90,
     prefill: s?.prefill ?? 'same',
+    unit: s?.unit === 'lb' ? 'lb' : 'kg',
+    progression: { model: 'none', min: 8, max: 12, inc: 2.5, ...s?.progression },
   }
 }
 
@@ -62,32 +82,47 @@ export const defaultProgram = () => clone(DEFAULT_PROGRAM)
 
 /** The day after the most recently finished one, wrapping around the rotation. */
 export function nextDay(program: Day[], sessions: Session[]): Day {
-  const last = sessions[sessions.length - 1]
+  // Cardio-only and imported sessions are not part of the rotation, so look past them.
+  const last = [...sessions].reverse().find((s) => program.some((d) => d.id === s.dayId))
   const i = last ? program.findIndex((d) => d.id === last.dayId) : -1
   return program[(i + 1) % program.length]
 }
 
-/** New session for a day, pre-filled with what was actually done last time. */
-export function startSession(day: Day, sessions: Session[], prefill: State['prefill']): Session {
+/** New session for a day, pre-filled according to the prefill setting and then advanced by the progression model. */
+export function startSession(day: Day, st: Pick<State, 'sessions' | 'prefill' | 'progression'>): Session {
+  const { sessions, prefill } = st
+  const { model, min, max, inc } = st.progression
   const back = [...sessions].reverse()
   return {
     id: uid(),
     dayId: day.id,
     dayName: day.name,
     start: Date.now(),
+    cardio: day.cardio?.map((c) => ({ ...c })),
     items: day.items.map((it) => {
       const used = (p: SessionItem) => p.exerciseId === it.exerciseId && p.sets.some((x) => x.done)
       const from =
         prefill === 'template' ? undefined : prefill === 'same' ? back.find((s) => s.dayId === day.id) : back.find((s) => s.items.some(used))
       const before = from?.items.find(used)
-      return {
-        exerciseId: it.exerciseId,
-        note: it.note,
-        sets: it.sets.map((s, i) => {
-          const b = before?.sets[i]
-          return { reps: b?.done ? b.reps : s.reps, kg: b?.done ? b.kg : s.kg, warm: s.warm, tag: s.tag, done: false }
-        }),
-      }
+      const allDone = !!before && before.sets.every((x) => x.done || x.warm)
+      let heavier = 0
+      let longer = 0
+      const sets = it.sets.map((s, i) => {
+        const b = before?.sets[i]
+        let reps = b?.done ? b.reps : s.reps
+        let kg = b?.done ? b.kg : s.kg
+        if (b?.done && !s.warm && kg > 0) {
+          if (model === 'linear' && allDone) (kg += inc), heavier++
+          else if (model === 'double' && reps >= max) (kg += inc), (reps = min), heavier++
+          else if (model === 'double') reps++, longer++
+        }
+        return { reps, kg, warm: s.warm, tag: s.tag, done: false }
+      })
+      const parts = [
+        heavier && `+${Math.round(toU(inc) * 10) / 10} ${unitName()} on ${heavier} set${heavier > 1 ? 's' : ''}`,
+        longer && `+1 rep on ${longer} set${longer > 1 ? 's' : ''}`,
+      ].filter(Boolean)
+      return { exerciseId: it.exerciseId, note: it.note, hint: parts.length ? `Progression: ${parts.join(', ')}` : undefined, sets }
     }),
   }
 }
@@ -148,6 +183,9 @@ export type Sheet =
   | { k: 'exercise'; id: string; at?: { dayId: string; index: number }; first?: 'history' }
   | { k: 'picker'; title: string; onPick: (id: string) => void }
   | { k: 'custom'; onDone: (id: string) => void }
+  | { k: 'settings' }
+  | { k: 'cardio' }
+  | { k: 'import' }
 
 export interface Store {
   state: State

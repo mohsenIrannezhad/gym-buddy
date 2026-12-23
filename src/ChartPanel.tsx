@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LineChart } from './Chart'
 import { num, shortDate } from './shared'
 import { e1rm, exerciseHistory, useStore } from './store'
+import { toU, unitName } from './units'
 
 const Delta = ({ v, unit }: { v: number; unit: string }) =>
   v === 0 ? null : (
@@ -43,12 +44,12 @@ export function Chart({ id }: { id: string }) {
               <>
                 <div>
                   <b>
-                    {num(best.kg)}×{best.reps}
+                    {num(toU(best.kg))}×{best.reps}
                   </b>
-                  <span>best set (kg × reps)</span>
+                  <span>best set ({unitName()} × reps)</span>
                 </div>
                 <div>
-                  <b>{best.e1rm.toFixed(1)}</b>
+                  <b>{toU(best.e1rm).toFixed(1)}</b>
                   <span>est. 1-rep max</span>
                 </div>
               </>
@@ -56,11 +57,11 @@ export function Chart({ id }: { id: string }) {
           </div>
           {weighted.length >= 2 ? (
             <>
-              <p className="muted small">Estimated one-rep max per workout, in kg</p>
+              <p className="muted small">Estimated one-rep max per workout, in {unitName()}</p>
               <LineChart
                 label="Estimated one-rep max per workout"
-                unit="kg"
-                points={weighted.map((p) => ({ x: shortDate(p.t), v: Math.round(p.e1rm * 10) / 10 }))}
+                unit={unitName()}
+                points={weighted.map((p) => ({ x: shortDate(p.t), v: Math.round(toU(p.e1rm) * 10) / 10 }))}
               />
             </>
           ) : (
@@ -92,12 +93,12 @@ export function Chart({ id }: { id: string }) {
                 return (
                   <div className="row hset" key={j}>
                     <span className="grow">
-                      {s.warm ? 'W' : j + 1}: {num(s.kg)} kg × {s.reps}
+                      {s.warm ? 'W' : j + 1}: {num(toU(s.kg))} {unitName()} × {s.reps}
                       {record && !s.warm && Math.abs(e1rm(s) - p.e1rm) < 1e-9 && <span className="star" title="Personal record"> ★</span>}
                     </span>
                     {before && (
                       <>
-                        <Delta v={s.kg - before.kg} unit=" kg" />
+                        <Delta v={Math.round((toU(s.kg) - toU(before.kg)) * 10) / 10} unit={' ' + unitName()} />
                         <Delta v={s.reps - before.reps} unit="" />
                       </>
                     )}

@@ -1,6 +1,8 @@
 import { MiniMap } from './BodyMap'
 import { roleFill } from './analysis'
 import { exercise } from './data/exercises'
+import type { Cardio } from './data/program'
+import { CardioFields } from './Settings'
 import { SetTable, type AnySet } from './shared'
 
 /**
@@ -12,6 +14,7 @@ export function ExerciseCard<S extends AnySet>(p: {
   sets: S[]
   note?: string
   info?: string
+  hint?: string
   onSets: (fn: (sets: S[]) => S[]) => void
   onNote: (text: string) => void
   onTick?: (j: number, done: boolean) => void
@@ -34,6 +37,7 @@ export function ExerciseCard<S extends AnySet>(p: {
         </button>
         <span className="grow muted small right">{p.info}</span>
       </div>
+      {p.hint && <p className="accent small">{p.hint}</p>}
       <SetTable
         sets={p.sets}
         onChange={(j, change) => p.onSets((sets) => sets.map((s, b) => (b !== j ? s : { ...s, ...change })))}
@@ -79,4 +83,18 @@ export const swap = <T,>(list: T[], i: number, delta: number): T[] => {
   const q = [...list]
   ;[q[i], q[i + delta]] = [q[i + delta], q[i]]
   return q
+}
+/** Cardio done as part of a workout (for example a warm-up on the bike). */
+export function CardioCard({ list, onChange }: { list: Cardio[]; onChange: (list: Cardio[]) => void }) {
+  return (
+    <section className="xcard">
+      {list.length > 0 && <h3>Cardio</h3>}
+      {list.map((c, i) => (
+        <CardioFields key={i} c={c} onChange={(n) => onChange(list.map((x, a) => (a === i ? n : x)))} onRemove={() => onChange(list.filter((_, a) => a !== i))} />
+      ))}
+      <button className="addset" onClick={() => onChange([...list, { kind: 'Bike', minutes: 10, km: 0 }])}>
+        + Add cardio
+      </button>
+    </section>
+  )
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { setCustomExercises } from './data/exercises'
 import type { Day } from './data/program'
+import { CardioSheet, ImportTextSheet, SettingsSheet } from './Settings'
 import { CustomSheet, ExerciseSheet, PickerSheet } from './Sheets'
+import { setUnit } from './units'
 import { LogTab, MusclesTab } from './Tabs'
 import { WorkoutsTab } from './Workout'
 import { Ctx, load, save, type Sheet, type State, type Store } from './store'
@@ -13,6 +15,7 @@ export function App() {
   const [state, setState] = useState<State>(load)
   useEffect(() => save(state), [state])
   setCustomExercises(state.custom)
+  setUnit(state.unit)
 
   const [tab, setTab] = useState<Tab>(() => {
     const h = location.hash.slice(1) as Tab
@@ -84,6 +87,9 @@ export function App() {
         {sheet?.k === 'exercise' && <ExerciseSheet key={sheet.id + sheet.first} id={sheet.id} at={sheet.at} first={sheet.first} />}
         {sheet?.k === 'picker' && <PickerSheet title={sheet.title} onPick={sheet.onPick} />}
         {sheet?.k === 'custom' && <CustomSheet onDone={sheet.onDone} />}
+        {sheet?.k === 'settings' && <SettingsSheet />}
+        {sheet?.k === 'cardio' && <CardioSheet />}
+        {sheet?.k === 'import' && <ImportTextSheet />}
       </div>
     </Ctx.Provider>
   )

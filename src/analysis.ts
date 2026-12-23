@@ -15,6 +15,16 @@ export interface Work {
 }
 
 export const ROLE_COLOR = { primary: '#ef4444', secondary: '#f59e0b', involved: '#fde68a' }
+/**
+ * The three roles a muscle can have in an exercise, in standard kinesiology terms.
+ * (The data keys stay primary / secondary / involved.)
+ */
+export const ROLE_LABEL = { primary: 'Prime mover', secondary: 'Synergist', involved: 'Stabiliser' }
+export const ROLE_HELP = {
+  primary: 'Agonists: the muscles that produce most of the force.',
+  secondary: 'Assist the prime movers through part or all of the movement.',
+  involved: 'Hold joints and posture steady; worked isometrically.',
+}
 
 export function tally(work: Work[]): Tally {
   const t = Object.fromEntries(MUSCLE_IDS.map((m) => [m, { p: 0, s: 0, i: 0 }])) as Tally
@@ -27,7 +37,7 @@ export function tally(work: Work[]): Tally {
   return t
 }
 
-/** Effective sets: a primary set counts 1, a secondary set 0.5. */
+/** Effective sets: a set counts 1 for its prime movers and 0.5 for its synergists; stabilisers are not counted. */
 export const eff = (l: Load) => l.p + 0.5 * l.s
 
 /** Heat value also gives involved muscles a faint tint. */
@@ -172,7 +182,7 @@ export function recommend(program: Day[], sessionsPerWeek: number): Rec[] {
     recs.push({
       level: 'warn',
       title: `No direct exercise for: ${none.map(short).join(', ')}`,
-      detail: 'Nothing in the program trains these as a primary muscle. Add at least one exercise for each.',
+      detail: 'Nothing in the program trains these as a prime mover. Add at least one exercise for each.',
       actions: none.flatMap((m) => {
         const pick = PICK[m]
         const d = targetDay(m)

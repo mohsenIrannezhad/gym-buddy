@@ -12,10 +12,17 @@ export interface ProgramItem {
   note?: string
   sets: SetPlan[]
 }
+/** A bout of cardio; distance is stored in km and is 0 when not recorded. */
+export interface Cardio {
+  kind: string
+  minutes: number
+  km: number
+}
 export interface Day {
   id: string
   name: string
   items: ProgramItem[]
+  cardio?: Cardio[]
 }
 
 const it = (exerciseId: ExerciseId, reps: number[], kg: number[]): ProgramItem => ({

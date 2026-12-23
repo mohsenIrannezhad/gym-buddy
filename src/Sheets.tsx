@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
 import { Chart } from './ChartPanel'
-import { roleFill, ROLE_COLOR } from './analysis'
+import { roleFill, ROLE_COLOR, ROLE_HELP, ROLE_LABEL } from './analysis'
 import { allExercises, exercise, groupOf, type Exercise } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
 import type { ProgramItem } from './data/program'
@@ -64,12 +64,14 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
       <BodyMap fill={roleFill(e)} />
       <Legend />
       <dl>
-        <dt style={{ color: ROLE_COLOR.primary }}>Primary</dt>
-        <dd>{names(e.primary)}</dd>
-        <dt style={{ color: ROLE_COLOR.secondary }}>Secondary</dt>
-        <dd>{names(e.secondary)}</dd>
-        <dt style={{ color: ROLE_COLOR.involved }}>Involved</dt>
-        <dd>{names(e.involved)}</dd>
+        {(['primary', 'secondary', 'involved'] as const).map((r) => (
+          <div key={r}>
+            <dt style={{ color: ROLE_COLOR[r] }}>
+              {ROLE_LABEL[r]}s <span className="muted normal">· {ROLE_HELP[r]}</span>
+            </dt>
+            <dd>{names(e[r])}</dd>
+          </div>
+        ))}
       </dl>
       {e.note && <p className="muted">{e.note}</p>}
       <button
@@ -191,7 +193,7 @@ export function CustomSheet({ onDone }: { onDone: (id: string) => void }) {
     <Shell title="Custom exercise">
       <input className="search" placeholder="Exercise name" value={name} onChange={(ev) => setName(ev.target.value)} />
       <p className="muted small">
-        Tap a muscle on the figure or in the list. Each tap steps through primary, secondary, involved, none.
+        Tap a muscle on the figure or in the list. Each tap steps through prime mover, synergist, stabiliser, none.
       </p>
       <BodyMap fill={roleFill(e)} onPick={cycle} />
       <Legend />
@@ -219,7 +221,7 @@ export function CustomSheet({ onDone }: { onDone: (id: string) => void }) {
       >
         Save exercise
       </button>
-      {!ok && <p className="hint">Give it a name and at least one primary muscle.</p>}
+      {!ok && <p className="hint">Give it a name and at least one prime mover.</p>}
     </Shell>
   )
 }

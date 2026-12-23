@@ -5,13 +5,13 @@ import { MiniMap } from './BodyMap'
 import { exercise, groupOf } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
 import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
-import { defaultProgram, normalise, sessionStats, sessionWork, useStore, type State } from './store'
-import { RestSelect } from './Workout'
+import { sessionStats, sessionWork, useStore, type State } from './store'
+import { distName, toDist, toU, unitName } from './units'
 
 const DAY_MS = 864e5
 
 export function MusclesTab() {
-  const { state, edit, perWeek, perWeekLogged } = useStore()
+  const { state, edit, open, perWeek, perWeekLogged } = useStore()
   const [scope, setScope] = useState('all')
   const span = scope.startsWith('last') ? Number(scope.slice(4)) : 0
   const logged = state.sessions.filter((s) => s.start > Date.now() - span * DAY_MS)
@@ -31,7 +31,12 @@ export function MusclesTab() {
 
   return (
     <>
-      <h1>Muscles</h1>
+      <div className="row">
+        <h1 className="grow">Muscles</h1>
+        <button className="pill big" onClick={() => open({ k: 'settings' })} aria-label="Settings">
+          ⚙
+        </button>
+      </div>
       <Chips
         value={scope}
         onChange={setScope}
@@ -61,7 +66,7 @@ export function MusclesTab() {
                 <span className="muted">{num(v)}</span>
               </div>
             ))}
-            <p className="muted small">A primary set counts as 1 and a secondary set as 0.5. Warm-up sets are left out.</p>
+            <p className="muted small">A set counts as 1 for its prime movers and 0.5 for its synergists. Stabilisers and warm-up sets are not counted.</p>
           </div>
         </>
       )}
@@ -110,12 +115,12 @@ const AI_QUESTIONS: [string, string][] = [
 function aiPrompt(state: State, question: string): string {
   const since = Date.now() - 90 * DAY_MS
   const recent = state.sessions.filter((s) => s.start >= since)
-  const sets = (xs: { reps: number; kg: number; warm?: boolean }[]) => xs.map((x) => `${x.warm ? 'w' : ''}${num(x.kg)}x${x.reps}`).join(' ')
+  const sets = (xs: { reps: number; kg: number; warm?: boolean }[]) => xs.map((x) => `${x.warm ? 'w' : ''}${num(toU(x.kg))}x${x.reps}`).join(' ')
   const t = tally(recent.flatMap(sessionWork))
   const lines = [
     question,
     '',
-    'Notation: sets are written kg x reps; a leading w marks a warm-up set.',
+    `Notation: sets are written ${unitName()} x reps; a leading w marks a warm-up set.`,
     'I rotate through these workouts in order, 2 to 4 gym days a week.',
     '',
     'MY PROGRAM',
@@ -125,6 +130,7 @@ function aiPrompt(state: State, question: string): string {
     ...(recent.length
       ? recent.flatMap((s) => [
           `${new Date(s.start).toISOString().slice(0, 10)} ${s.dayName}, ${sessionStats(s).minutes} min${s.note ? `, note: ${s.note}` : ''}`,
+          ...(s.cardio ?? []).map((c) => `- Cardio, ${c.kind}: ${c.minutes} min${c.km ? `, ${c.km} km` : ''}`),
           ...s.items.filter((it) => it.sets.some((x) => x.done)).map((it) => `- ${exercise(it.exerciseId).name}: ${sets(it.sets.filter((x) => x.done))}`),
         ])
       : ['None logged yet, so base the answer on the program.']),
@@ -132,7 +138,7 @@ function aiPrompt(state: State, question: string): string {
   if (recent.length)
     lines.push(
       '',
-      'WORKING SETS PER MUSCLE OVER THOSE 90 DAYS (primary / secondary)',
+      'WORKING SETS PER MUSCLE OVER THOSE 90 DAYS (as prime mover / as synergist)',
       ...MUSCLE_IDS.map((m) => `- ${MUSCLES[m].name}: ${t[m].p} / ${t[m].s}`),
     )
   return lines.join('\n')
@@ -141,14 +147,8 @@ function aiPrompt(state: State, question: string): string {
 /** Fixed colour per body area (validated categorical palette for the dark surface). */
 const GROUP_COLOR: Record<string, string> = { Chest: '#338ced', Back: '#e76624', Shoulders: '#00a888', Arms: '#d28e05', Core: '#e24d8b', Legs: '#0aac23' }
 
-const PREFILL: [State['prefill'], string, string][] = [
-  ['any', 'Any workout', 'Last session in which you did the exercise.'],
-  ['same', 'Same workout', 'Last session of the same workout.'],
-  ['template', 'Workout plan', 'Fixed until you edit the workout.'],
-]
-
 export function LogTab() {
-  const { state, set, edit, open: openSheet } = useStore()
+  const { state, set, open: openSheet } = useStore()
   const [more, setMore] = useState(false)
   const [ai, setAi] = useState(false)
   const askAi = async (question: string) => {
@@ -172,6 +172,7 @@ export function LogTab() {
   const first = state.sessions[0]?.start ?? Date.now()
   const span = period === 'all' ? Math.min(104, Math.max(13, Math.ceil((Date.now() - first) / (7 * 864e5)) + 1)) : Number(period)
 
+  const bigUnit = unitName() === 'kg' ? 'tonnes' : '1000 lb'
   // Weekly totals for the chosen period; the label is the month name on the first week that starts in it.
   const weeks = Array.from({ length: span }, (_, i) => {
     const from = weekStart(Date.now())
@@ -190,8 +191,8 @@ export function LogTab() {
       from: from.getTime(),
       title: `${dm(from)} – ${dm(end)} ${end.getFullYear()}`,
       x: (i === 0 && span <= 26) || monthStart ? from.toLocaleDateString(undefined, { month: 'short' }) : '',
-      v: Math.round(kg / 100) / 10,
-      avg: reps ? Math.round((kg / reps) * 10) / 10 : 0,
+      v: Math.round(toU(kg) / 100) / 10,
+      avg: reps ? Math.round(toU(kg / reps) * 10) / 10 : 0,
     }
   })
 
@@ -217,26 +218,6 @@ export function LogTab() {
     )
   const months = [...new Set(shown.map((s) => new Date(s.start).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })))]
 
-  const exportData = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `gym-buddy-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
-  const importData = async (f: File | undefined) => {
-    if (!f) return
-    try {
-      const s = JSON.parse(await f.text())
-      if (!Array.isArray(s.sessions)) throw new Error()
-      if (confirm(`Replace the data on this device with the ${s.sessions.length} workouts and the program from the file?`))
-        set(() => normalise(s))
-    } catch {
-      alert('That file is not a Gym Buddy backup.')
-    }
-  }
-
   return (
     <>
       <div className="row">
@@ -244,8 +225,11 @@ export function LogTab() {
         <button className="pill big" onClick={() => setAi(true)} aria-label="Ask an AI about my training">
           ✦ Ask AI
         </button>
-        <button className="pill big" onClick={exportData}>
-          Export
+        <button className="pill big" onClick={() => openSheet({ k: 'cardio' })}>
+          + Cardio
+        </button>
+        <button className="pill big" onClick={() => openSheet({ k: 'settings' })} aria-label="Settings">
+          ⚙
         </button>
       </div>
 
@@ -274,15 +258,15 @@ export function LogTab() {
       <Chips value={period} onChange={setPeriod} options={[['13', '3 months'], ['26', '6 months'], ['52', 'Year'], ['all', 'All']]} />
       <div className="card">
         <h3>
-          Volume <span className="muted normal">tonnes lifted per week</span>
+          Volume <span className="muted normal">{bigUnit} lifted per week</span>
         </h3>
-        <BarChart key={period} label="Tonnes lifted per week" unit="tonnes" bars={weeks} />
+        <BarChart key={period} label="Weight lifted per week" unit={bigUnit} bars={weeks} />
       </div>
       <div className="card">
         <h3>
-          Strength <span className="muted normal">average weight per rep, kg</span>
+          Strength <span className="muted normal">average weight per rep, {unitName()}</span>
         </h3>
-        <BarChart key={period} label="Average weight per rep by week" unit="kg per rep" bars={weeks.map((w) => ({ ...w, v: w.avg }))} />
+        <BarChart key={period} label="Average weight per rep by week" unit={unitName() + ' per rep'} bars={weeks.map((w) => ({ ...w, v: w.avg }))} />
       </div>
 
       {totalSets > 0 && (
@@ -355,7 +339,9 @@ export function LogTab() {
                       <span className="grow">
                         {s.dayName}
                         <span className="muted small block">
-                          {d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {duration(st.minutes)} · {st.sets} sets
+                          {d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {duration(st.minutes)}
+                          {st.sets > 0 && ` · ${st.sets} sets`}
+                          {s.cardio?.map((c) => ` · ${c.kind} ${c.minutes} min${c.km ? ` ${toDist(c.km)} ${distName()}` : ''}`)}
                         </span>
                       </span>
                       <span className="muted">{open ? '▾' : '›'}</span>
@@ -378,38 +364,6 @@ export function LogTab() {
         </div>
       ))}
 
-      <h2 className="rule">Settings</h2>
-      <h3 className="month">Prefill sets from</h3>
-      <div className="card list">
-        {PREFILL.map(([id, title, sub]) => (
-          <button className="row link" key={id} onClick={() => set((s) => ({ ...s, prefill: id }))}>
-            <span className="grow">
-              {title}
-              <span className="muted small block">{sub}</span>
-            </span>
-            {state.prefill === id && <span className="accent tick">✓</span>}
-          </button>
-        ))}
-      </div>
-      <div className="card">
-        <RestSelect />
-      </div>
-      <p className="muted small">Workouts and your program are stored only in this browser. Export a backup file now and then.</p>
-      <div className="row gap">
-        <button className="secondary grow" onClick={exportData}>
-          Export backup
-        </button>
-        <label className="secondary grow file">
-          Import backup
-          <input type="file" accept="application/json" onChange={(e) => importData(e.target.files?.[0])} />
-        </label>
-      </div>
-      <button
-        className="ghost wide"
-        onClick={() => confirm('Reset the program to the original four days? Logged workouts are kept.') && edit(defaultProgram, 'Program reset')}
-      >
-        Reset program to original
-      </button>
     </>
   )
 }
