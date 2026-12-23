@@ -1,3 +1,4 @@
+import type { How, Preset } from './intake'
 import type { Product } from './products'
 import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
@@ -55,6 +56,14 @@ export interface Supplement {
   product?: Product
   /** Ids of testing programmes the user has confirmed for this product. */
   certs?: string[]
+  /** Powder, capsule, bar and so on. */
+  form?: string
+  /** The usual way it is taken; copied to each new entry and adjustable there. */
+  how?: How
+  /** Named ways of taking it, for one-tap reuse. */
+  presets?: Preset[]
+  /** The pack in use, to estimate when it runs out and what a serving costs. */
+  pack?: { servings: number; opened: number; price?: number }
 }
 
 /** One logged intake of a supplement. */
@@ -63,6 +72,9 @@ export interface Dose {
   suppId: string
   t: number
   amount: number
+  how?: How
+  effects?: string[]
+  note?: string
 }
 
 export interface State {

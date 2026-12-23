@@ -1309,3 +1309,60 @@ a.pill {
 .sheet .segment {
   margin: 8px 0;
 }
+
+/* ---- how a supplement is taken ---- */
+.how .lab,
+.lab {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.how .fields {
+  margin-top: 8px;
+  align-items: center;
+}
+.how .fields .chips {
+  flex: 2 1 160px;
+}
+.fold {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0 12px;
+}
+.fold summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.dose-entry {
+  border-top: 1px solid var(--line);
+  padding: 4px 0 8px;
+}
+.dose-more {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 2px 0 4px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+.dose-more span:last-child {
+  color: var(--text);
+  flex: none;
+}
+.dose-detail {
+  padding-bottom: 8px;
+}
+.facts.stats {
+  margin: 8px 0;
+}
+.facts.stats td:last-child {
+  max-width: 55%;
+}
