@@ -78,6 +78,7 @@ export const SPORTS: [group: string, sports: Sport[]][] = [
     'Team sports',
     [
       { name: 'Football', met: [5, 7, 10] },
+      { name: 'Futsal', met: [5.5, 8, 10.5] },
       { name: 'Basketball', met: [4.5, 6.5, 8] },
       { name: 'Handball', met: [6, 8, 12] },
       { name: 'Floorball', met: [5, 7, 9] },
