@@ -4,7 +4,7 @@ import type { Day } from './data/program'
 import { CardioSheet, ImportTextSheet, SettingsSheet } from './Settings'
 import { CustomSheet, ExerciseSheet, PickerSheet } from './Sheets'
 import { setUnit } from './units'
-import { SupplementsTab } from './Supplements'
+import { AddSupplementSheet, SupplementSheet, SupplementsTab } from './Supplements'
 import { LogTab, MusclesTab } from './Tabs'
 import { WorkoutsTab } from './Workout'
 import { Ctx, load, save, type Sheet, type State, type Store } from './store'
@@ -90,6 +90,8 @@ export function App() {
         {sheet?.k === 'picker' && <PickerSheet title={sheet.title} onPick={sheet.onPick} />}
         {sheet?.k === 'custom' && <CustomSheet onDone={sheet.onDone} />}
         {sheet?.k === 'settings' && <SettingsSheet />}
+        {sheet?.k === 'suppAdd' && <AddSupplementSheet />}
+        {sheet?.k === 'supp' && <SupplementSheet key={sheet.id} id={sheet.id} first={sheet.first} />}
         {sheet?.k === 'cardio' && <CardioSheet />}
         {sheet?.k === 'import' && <ImportTextSheet />}
       </div>

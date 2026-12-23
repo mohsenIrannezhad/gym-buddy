@@ -138,7 +138,7 @@ function aiPrompt(state: State, question: string): string {
   ]
   if (state.bodyKg) lines.push('', `Body weight: ${num(toU(state.bodyKg))} ${unitName()}`)
   if (state.supplements.length)
-    lines.push('', 'SUPPLEMENTS (days taken out of the last 30)', ...state.supplements.map((s) => `- ${s.name}${s.dose ? `, ${s.dose}` : ''}: ${takenIn(state, s.id, 30)}`))
+    lines.push('', 'SUPPLEMENTS (days taken out of the last 30)', ...state.supplements.map((s) => `- ${s.brand ? s.brand + ' ' : ''}${s.name}, usual amount ${s.amount} ${s.unit}: ${takenIn(state, s.id, 30)}`))
   if (recent.length)
     lines.push(
       '',

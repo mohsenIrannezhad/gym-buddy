@@ -1,0 +1,211 @@
+// Product lookup for supplements.
+//
+// A browser app cannot read brand websites directly (they do not allow it), so label data comes from
+// two public databases that do: Open Food Facts (worldwide, community-entered from the pack) and the
+// NIH Dietary Supplement Label Database (labels sold in the USA). Each product keeps a link to its
+// source page and to the brand's own site so the numbers can be checked.
+
+export interface Fact {
+  name: string
+  perServing?: string
+  per100?: string
+}
+
+export interface Product {
+  source: 'off' | 'dsld'
+  /** Barcode (Open Food Facts) or label id (NIH). */
+  ref: string
+  brand: string
+  name: string
+  image?: string
+  /** Pack size as printed, for example "900 g" or "120 Capsule(s)". */
+  quantity?: string
+  serving?: string
+  servingG?: number
+  facts: Fact[]
+  /** Per serving, used for the daily totals. */
+  protein?: number
+  kcal?: number
+  caffeineMg?: number
+  ingredients?: string
+  allergens: string[]
+  /** Labels and certificates as recorded in the database. */
+  labels: string[]
+  url: string
+  fetched: number
+}
+
+export interface Hit {
+  source: Product['source']
+  ref: string
+  brand: string
+  name: string
+  detail?: string
+  image?: string
+}
+
+/** Well-known brands with their official sites. */
+export const BRANDS: [name: string, site: string][] = [
+  ['Myprotein', 'https://www.myprotein.com'],
+  ['Optimum Nutrition', 'https://www.optimumnutrition.com'],
+  ['Bulk', 'https://www.bulk.com'],
+  ['ESN', 'https://www.esn.com'],
+  ['Dymatize', 'https://www.dymatize.com'],
+  ['MuscleTech', 'https://www.muscletech.com'],
+  ['Applied Nutrition', 'https://www.appliednutrition.uk'],
+  ['Scitec Nutrition', 'https://www.scitecnutrition.com'],
+  ['NOW Foods', 'https://www.nowfoods.com'],
+  ['Thorne', 'https://www.thorne.com'],
+  ['Transparent Labs', 'https://www.transparentlabs.com'],
+  ['Legion', 'https://www.legionathletics.com'],
+  ['Momentous', 'https://www.livemomentous.com'],
+  ['Klean Athlete', 'https://www.kleanathlete.com'],
+  ['Ghost', 'https://www.ghostlifestyle.com'],
+  ['Nutricost', 'https://www.nutricost.com'],
+  ['Garden of Life', 'https://www.gardenoflife.com'],
+  ['Solgar', 'https://www.solgar.com'],
+  ['Tyngre', 'https://www.tyngre.se'],
+  ['Star Nutrition', 'https://www.gymgrossisten.com'],
+]
+export const brandSite = (brand: string) => {
+  const b = brand.toLowerCase()
+  return BRANDS.find(([n]) => b.includes(n.toLowerCase()) || n.toLowerCase().includes(b))?.[1]
+}
+
+/** Independent testing programmes. Each one publishes a searchable list of certified products and batches. */
+export const CERTS: { id: string; name: string; what: string; url: string; match: RegExp }[] = [
+  { id: 'informed-sport', name: 'Informed Sport', what: 'Every batch tested for substances banned in sport.', url: 'https://sport.wetestyoutrust.com', match: /informed[\s-]?sport/i },
+  { id: 'nsf-sport', name: 'NSF Certified for Sport', what: 'Tested for banned substances, contaminants and label accuracy.', url: 'https://www.nsfsport.com', match: /nsf|certified for sport/i },
+  { id: 'cologne', name: 'Cologne List', what: 'Tested for doping substances by a German accredited lab.', url: 'https://www.koelnerliste.com', match: /cologne list|k(ö|oe)lner liste/i },
+  { id: 'informed-choice', name: 'Informed Choice', what: 'Monthly retail testing for banned substances.', url: 'https://choice.wetestyoutrust.com', match: /informed[\s-]?choice/i },
+  { id: 'bscg', name: 'BSCG Certified Drug Free', what: 'Tested for drugs and banned substances.', url: 'https://www.bscg.org', match: /bscg/i },
+  { id: 'usp', name: 'USP Verified', what: 'Verified for identity, strength and purity (not a doping test).', url: 'https://www.quality-supplements.org', match: /usp verified/i },
+]
+/** Certificates the database text mentions for this product. */
+export const mentionedCerts = (p: Product) => CERTS.filter((c) => p.labels.some((l) => c.match.test(l))).map((c) => c.id)
+
+const get = async (url: string) => {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`The product database answered with an error (${r.status}). Try again in a moment.`)
+  return r.json()
+}
+const tidy = (s: string) => s.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ')
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const n2 = (n: number) => String(Math.round(n * 100) / 100)
+
+// ---- Open Food Facts ----
+
+const OFF_FIELDS = 'code,product_name,brands,quantity,serving_size,serving_quantity,nutriments,ingredients_text,ingredients_text_en,allergens_tags,labels_tags,image_front_small_url'
+const SKIP = /^(nova-group|nutrition-score|fruits-|carbon-footprint|energy$|sodium$)/
+const ORDER = ['energy-kcal', 'energy-kj', 'proteins', 'carbohydrates', 'sugars', 'fat', 'saturated-fat', 'fiber', 'salt', 'caffeine', 'creatine']
+const NAMES: Record<string, string> = { 'energy-kcal': 'Energy', 'energy-kj': 'Energy', proteins: 'Protein', carbohydrates: 'Carbohydrate', sugars: 'of which sugars', 'saturated-fat': 'of which saturated', fiber: 'Fibre' }
+/** Open Food Facts stores masses in grams; show them in the unit printed on the pack. */
+const inUnit = (v: unknown, unit: string) => {
+  if (typeof v !== 'number') return undefined
+  const u = unit.toLowerCase()
+  const x = u === 'mg' ? v * 1000 : u === 'µg' || u === 'mcg' || u === 'μg' ? v * 1e6 : v
+  return `${n2(x)} ${unit}`
+}
+
+export async function searchOff(query: string): Promise<Hit[]> {
+  const j = await get(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=20&fields=code,product_name,brands,quantity,image_front_small_url`)
+  return (j.hits ?? [])
+    .filter((h: any) => h.product_name)
+    .map((h: any): Hit => ({ source: 'off', ref: h.code, brand: [h.brands].flat().filter(Boolean).map(tidy).join(', '), name: h.product_name, detail: h.quantity, image: h.image_front_small_url }))
+}
+
+export async function loadOff(code: string): Promise<Product> {
+  const j = await get(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`)
+  const p = j.product
+  if (!p) throw new Error('No product with that barcode in the database.')
+  const nm = p.nutriments ?? {}
+  const keys = [...new Set(Object.keys(nm).map((k) => k.replace(/_(100g|serving|unit|value|modifier|label|prepared.*)$/, '')))].filter((k) => !SKIP.test(k))
+  keys.sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99))
+  const facts: Fact[] = keys
+    .map((k) => {
+      const unit = nm[`${k}_unit`] ?? (k === 'energy-kcal' ? 'kcal' : k === 'energy-kj' ? 'kJ' : 'g')
+      return { name: NAMES[k] ?? cap(tidy(k)), perServing: inUnit(nm[`${k}_serving`], unit), per100: inUnit(nm[`${k}_100g`], unit) }
+    })
+    .filter((f) => f.perServing || f.per100)
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined)
+  return {
+    source: 'off',
+    ref: String(p.code ?? code),
+    brand: String(p.brands ?? '').split(',')[0].trim(),
+    name: p.product_name || 'Unnamed product',
+    image: p.image_front_small_url,
+    quantity: p.quantity || undefined,
+    serving: p.serving_size || undefined,
+    servingG: num(Number(p.serving_quantity)) && Number(p.serving_quantity) > 0 ? Number(p.serving_quantity) : undefined,
+    facts,
+    protein: num(nm.proteins_serving),
+    kcal: num(nm['energy-kcal_serving']),
+    caffeineMg: num(nm.caffeine_serving) !== undefined ? nm.caffeine_serving * 1000 : undefined,
+    ingredients: p.ingredients_text_en || p.ingredients_text || undefined,
+    allergens: (p.allergens_tags ?? []).filter((t: string) => t.startsWith('en:')).map((t: string) => cap(tidy(t))),
+    labels: (p.labels_tags ?? []).map((t: string) => cap(tidy(t))),
+    url: `https://world.openfoodfacts.org/product/${p.code ?? code}`,
+    fetched: Date.now(),
+  }
+}
+
+// ---- NIH Dietary Supplement Label Database ----
+
+const DSLD = 'https://api.ods.od.nih.gov/dsld/v9'
+const unitShort = (u: string) => u.replace(/\(s\)$/i, '').replace(/^Gram$/i, 'g').replace(/^Milligram$/i, 'mg').replace(/^Microgram$/i, 'mcg').replace(/^Calorie$/i, 'kcal').replace(/^International Unit$/i, 'IU')
+
+export async function searchDsld(query: string): Promise<Hit[]> {
+  const j = await get(`${DSLD}/search-filter?q=${encodeURIComponent(query)}&size=20`)
+  return (j.hits ?? []).map((h: any): Hit => ({
+    source: 'dsld',
+    ref: String(h._id),
+    brand: h._source?.brandName ?? '',
+    name: h._source?.fullName ?? 'Unnamed label',
+    detail: [h._source?.netContents?.[0]?.display, h._source?.offMarket ? 'no longer sold' : ''].filter(Boolean).join(' · '),
+  }))
+}
+
+export async function loadDsld(id: string): Promise<Product> {
+  const l = await get(`${DSLD}/label/${encodeURIComponent(id)}`)
+  const facts: Fact[] = []
+  const amount: Record<string, number> = {}
+  const walk = (rows: any[], indent: string) => {
+    for (const r of rows ?? []) {
+      const q = r.quantity?.[0]
+      const unit = q?.unit ? unitShort(q.unit) : ''
+      facts.push({ name: indent + r.name, perServing: q?.quantity != null ? `${q.operator && q.operator !== '=' ? q.operator + ' ' : ''}${n2(q.quantity)} ${unit}`.trim() : undefined })
+      if (q?.quantity != null) amount[String(r.name).toLowerCase()] = unit === 'mg' ? q.quantity / 1000 : q.quantity
+      walk(r.nestedRows, indent + '· ')
+    }
+  }
+  walk(l.ingredientRows, '')
+  const s = l.servingSizes?.[0]
+  const servingUnit = s?.unit ? unitShort(s.unit) : ''
+  const statements: string[] = (l.statements ?? []).map((x: any) => String(x.notes ?? ''))
+  const text = statements.join(' ')
+  const labels = [
+    ...CERTS.filter((c) => c.match.test(text)).map((c) => c.name),
+    ...[/\bGMP\b/i, /vegan/i, /vegetarian/i, /gluten[\s-]free/i, /non[\s-]gmo/i, /kosher/i, /halal/i].flatMap((re) => text.match(re)?.[0] ?? []),
+  ]
+  return {
+    source: 'dsld',
+    ref: String(l.id ?? id),
+    brand: l.brandName ?? '',
+    name: l.fullName ?? 'Unnamed label',
+    quantity: l.netContents?.[0]?.display,
+    serving: s ? `${s.minQuantity} ${servingUnit}`.trim() : undefined,
+    servingG: s && /^g$/i.test(servingUnit) ? s.minQuantity : undefined,
+    facts,
+    protein: amount.protein,
+    kcal: amount.calories,
+    caffeineMg: amount.caffeine != null ? amount.caffeine * 1000 : undefined,
+    ingredients: (l.otheringredients?.ingredients ?? []).map((i: any) => i.name).join(', ') || l.otheringredients?.text || undefined,
+    allergens: statements.filter((x) => /^contains[: ]|allergen/i.test(x.trim())).map((x) => x.trim()).slice(0, 3),
+    labels: [...new Set(labels)],
+    url: `https://dsld.od.nih.gov/label/${l.id ?? id}`,
+    fetched: Date.now(),
+  }
+}
+
+export const search = (source: Product['source'], q: string) => (source === 'off' ? searchOff(q) : searchDsld(q))
+export const loadProduct = (h: Pick<Hit, 'source' | 'ref'>) => (h.source === 'off' ? loadOff(h.ref) : loadDsld(h.ref))

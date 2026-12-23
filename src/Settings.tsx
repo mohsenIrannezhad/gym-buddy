@@ -9,7 +9,7 @@ import { RestSelect } from './Workout'
 
 export const CARDIO_KINDS = ['Bike', 'Treadmill', 'Run', 'Walk', 'Rowing', 'Elliptical', 'Stairs', 'Swim', 'Other']
 
-function Shell({ title, children }: { title: string; children: ReactNode }) {
+export function Shell({ title, children }: { title: string; children: ReactNode }) {
   const { open } = useStore()
   return (
     <div className="sheet-back" onClick={() => open(null)}>

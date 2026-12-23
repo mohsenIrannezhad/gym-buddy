@@ -1,3 +1,4 @@
+import type { Product } from './products'
 import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
 import type { Exercise } from './data/exercises'
@@ -45,8 +46,23 @@ export interface Supplement {
   /** Library key, so the advice can recognise common supplements. */
   kind?: string
   name: string
-  dose: string
+  brand?: string
+  /** Default amount logged by one tap, in `unit`. */
+  amount: number
+  unit: string
   when: 'daily' | 'pre' | 'post' | 'bed'
+  /** Label data, when the supplement was picked from a product database. */
+  product?: Product
+  /** Ids of testing programmes the user has confirmed for this product. */
+  certs?: string[]
+}
+
+/** One logged intake of a supplement. */
+export interface Dose {
+  id: string
+  suppId: string
+  t: number
+  amount: number
 }
 
 export interface State {
@@ -60,8 +76,7 @@ export interface State {
   unit: Unit
   progression: Progression
   supplements: Supplement[]
-  /** Supplement ids ticked per local day, keyed YYYY-MM-DD. */
-  intake: Record<string, string[]>
+  doses: Dose[]
   /** Body weight in kg, 0 when not entered. */
   bodyKg: number
 }
@@ -72,6 +87,18 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 
 /** Accepts anything shaped like a saved state (including older versions and backups). */
 export function normalise(s: Partial<State> | null): State {
+  // Earlier saves kept the dose as text ("5 g") and one tick per day instead of timed entries.
+  const old = s as { supplements?: (Supplement & { dose?: string })[]; intake?: Record<string, string[]> } | null
+  const supplements: Supplement[] = (Array.isArray(old?.supplements) ? old.supplements : []).map(({ dose, ...x }) => {
+    if (typeof x.amount === 'number') return x
+    const m = /^\s*([\d.,]+)\s*(.*)$/.exec(dose ?? '')
+    return { ...x, amount: m ? Number(m[1].replace(',', '.')) || 1 : 1, unit: m?.[2].trim() || 'serving' }
+  })
+  const doses: Dose[] = Array.isArray(s?.doses)
+    ? s.doses
+    : Object.entries(old?.intake ?? {}).flatMap(([day, ids]) =>
+        ids.map((suppId) => ({ id: uid(), suppId, t: new Date(day + 'T12:00').getTime(), amount: supplements.find((x) => x.id === suppId)?.amount ?? 1 })),
+      )
   return {
     program: Array.isArray(s?.program) && s.program.length ? s.program : clone(DEFAULT_PROGRAM),
     custom: s?.custom ?? {},
@@ -81,8 +108,8 @@ export function normalise(s: Partial<State> | null): State {
     prefill: s?.prefill ?? 'same',
     unit: s?.unit === 'lb' ? 'lb' : 'kg',
     progression: { model: 'none', min: 8, max: 12, inc: 2.5, ...s?.progression },
-    supplements: Array.isArray(s?.supplements) ? s.supplements : [],
-    intake: s?.intake ?? {},
+    supplements,
+    doses,
     bodyKg: typeof s?.bodyKg === 'number' ? s.bodyKg : 0,
   }
 }
@@ -201,6 +228,8 @@ export type Sheet =
   | { k: 'picker'; title: string; onPick: (id: string) => void }
   | { k: 'custom'; onDone: (id: string) => void }
   | { k: 'settings' }
+  | { k: 'suppAdd' }
+  | { k: 'supp'; id: string; first?: 'log' | 'product' | 'settings' }
   | { k: 'cardio' }
   | { k: 'import' }
 
