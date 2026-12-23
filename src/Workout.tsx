@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BodyMap } from './BodyMap'
-import { ExerciseCard } from './Cards'
+import { ExerciseCard, ReorderList, swap } from './Cards'
 import { dayWork, daySets, heatFill, tally } from './analysis'
 import { exercise } from './data/exercises'
 import type { Day, ProgramItem } from './data/program'
@@ -52,6 +52,7 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
   const { state, set, open, restEnd, setRestEnd } = useStore()
   const [now, setNow] = useState(Date.now())
   const rung = useRef(restEnd)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     const h = setInterval(() => setNow(Date.now()), 500)
@@ -93,6 +94,9 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
     <>
       <div className="row">
         <h1 className="grow">{s.dayName}</h1>
+        <button className="pill big" onClick={() => setEditing(!editing)}>
+          {editing ? 'Done' : 'Edit'}
+        </button>
         <button className="finish" onClick={() => onFinish(s)} aria-label="Finish workout">
           ✓
         </button>
@@ -108,7 +112,14 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
       />
       <RestSelect />
 
-      {s.items.map((it, i) => {
+      {editing && (
+        <ReorderList
+          ids={s.items.map((it) => it.exerciseId)}
+          onMove={(i, delta) => update((x) => ({ ...x, items: swap(x.items, i, delta) }))}
+          onRemove={(i) => confirm('Remove this exercise from this workout?') && update((x) => ({ ...x, items: x.items.filter((_, a) => a !== i) }))}
+        />
+      )}
+      {!editing && s.items.map((it, i) => {
         const prev = exerciseHistory(state.sessions, it.exerciseId).at(-1)
         return (
           <ExerciseCard
@@ -123,7 +134,7 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
               setItem(i, (x) => ({ ...x, sets: x.sets.map((y, b) => (b !== j ? y : { ...y, done })) }))
               if (done && state.restSec) setRestEnd(Date.now() + state.restSec * 1000)
             }}
-            onOpen={() => open({ k: 'exercise', id: it.exerciseId })}
+            onOpen={(first) => open({ k: 'exercise', id: it.exerciseId, first })}
             blank={(last) => ({ ...last, done: false, warm: false, tag: undefined })}
           />
         )
@@ -184,6 +195,8 @@ const agoText = (t: number | undefined) => {
 function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
   const { state, set, edit, open } = useStore()
   const index = state.program.indexOf(day)
+  const [editing, setEditing] = useState(false)
+  const [menu, setMenu] = useState(false)
   const lastOfDay = [...state.sessions].reverse().find((x) => x.dayId === day.id)
   const setDay = (fn: (d: Day) => Day) => set((s) => ({ ...s, program: s.program.map((d) => (d.id === day.id ? fn(d) : d)) }))
   const setItem = (i: number, fn: (it: ProgramItem) => ProgramItem) =>
@@ -202,31 +215,60 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
           ‹ Back
         </button>
         <span className="grow" />
-        <button className="pill" disabled={index === 0} onClick={() => moveDay(-1)} aria-label="Move day earlier in the rotation">
-          ↑
+        <button className="pill big" onClick={() => setEditing(!editing)}>
+          {editing ? 'Done' : 'Edit'}
         </button>
-        <button className="pill" disabled={index === state.program.length - 1} onClick={() => moveDay(1)} aria-label="Move day later in the rotation">
-          ↓
-        </button>
-        <button
-          className="pill danger"
-          disabled={state.program.length === 1}
-          onClick={() => {
-            if (!confirm(`Delete ${day.name} from the program?`)) return
-            edit((p) => p.filter((d) => d.id !== day.id), `Deleted ${day.name}`)
-            onBack()
-          }}
-        >
-          Delete
+        <button className="pill big" onClick={() => setMenu(true)} aria-label="More actions">
+          ⋯
         </button>
       </div>
+      {menu && (
+        <div className="sheet-back centre" onClick={() => setMenu(false)}>
+          <div className="menu" onClick={() => setMenu(false)}>
+            <p>{day.name}</p>
+            <button
+              onClick={() => {
+                const copy = { ...structuredClone(day), id: uid(), name: day.name + ' copy' }
+                edit((p) => p.flatMap((d) => (d.id === day.id ? [d, copy] : [d])), `Duplicated ${day.name}`)
+              }}
+            >
+              Duplicate workout
+            </button>
+            <button disabled={index === 0} onClick={() => moveDay(-1)}>
+              Move earlier in rotation
+            </button>
+            <button disabled={index === state.program.length - 1} onClick={() => moveDay(1)}>
+              Move later in rotation
+            </button>
+            <button
+              className="danger"
+              disabled={state.program.length === 1}
+              onClick={() => {
+                if (!confirm(`Delete ${day.name} from the program?`)) return
+                edit((p) => p.filter((d) => d.id !== day.id), `Deleted ${day.name}`)
+                onBack()
+              }}
+            >
+              Delete workout
+            </button>
+            <button>Cancel</button>
+          </div>
+        </div>
+      )}
       <input className="title-input" value={day.name} placeholder="Enter workout name" aria-label="Workout name" onChange={(e) => setDay((d) => ({ ...d, name: e.target.value }))} />
       <p className="accent">{agoText(lastOfDay?.start)}</p>
       <p className="muted small">
         {day.items.length} exercises · {daySets(day)} working sets · day {index + 1} of {state.program.length} in the rotation
       </p>
 
-      {day.items.map((it, i) => (
+      {editing && (
+        <ReorderList
+          ids={day.items.map((it) => it.exerciseId)}
+          onMove={(i, delta) => setDay((d) => ({ ...d, items: swap(d.items, i, delta) }))}
+          onRemove={(i) => edit((p) => p.map((d) => (d.id !== day.id ? d : { ...d, items: d.items.filter((_, a) => a !== i) })), `Removed ${exercise(day.items[i].exerciseId).name}`)}
+        />
+      )}
+      {!editing && day.items.map((it, i) => (
         <ExerciseCard
           key={i + it.exerciseId}
           exerciseId={it.exerciseId}
@@ -234,7 +276,7 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
           note={it.note}
           onSets={(fn) => setItem(i, (x) => ({ ...x, sets: fn(x.sets) }))}
           onNote={(note) => setItem(i, (x) => ({ ...x, note: note || undefined }))}
-          onOpen={() => open({ k: 'exercise', id: it.exerciseId, at: { dayId: day.id, index: i } })}
+          onOpen={(first) => open({ k: 'exercise', id: it.exerciseId, at: { dayId: day.id, index: i }, first })}
           blank={(last) => ({ ...last, warm: false, tag: undefined })}
         />
       ))}

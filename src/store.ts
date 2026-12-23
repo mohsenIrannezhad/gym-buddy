@@ -112,6 +112,7 @@ const bestSet = (it: SessionItem) =>
 
 export interface HistoryPoint {
   t: number
+  name: string
   kg: number
   reps: number
   e1rm: number
@@ -126,7 +127,7 @@ export function exerciseHistory(sessions: Session[], exerciseId: string): Histor
       const done = it.sets.filter((x) => x.done)
       if (!done.length) continue
       const b = bestSet(it)
-      out.push({ t: s.start, kg: b?.kg ?? 0, reps: b?.reps ?? 0, e1rm: b ? e1rm(b) : 0, sets: done })
+      out.push({ t: s.start, name: s.dayName, kg: b?.kg ?? 0, reps: b?.reps ?? 0, e1rm: b ? e1rm(b) : 0, sets: done })
     }
   return out
 }
@@ -144,7 +145,7 @@ export function records(s: Session, all: Session[]) {
 }
 
 export type Sheet =
-  | { k: 'exercise'; id: string; at?: { dayId: string; index: number } }
+  | { k: 'exercise'; id: string; at?: { dayId: string; index: number }; first?: 'history' }
   | { k: 'picker'; title: string; onPick: (id: string) => void }
   | { k: 'custom'; onDone: (id: string) => void }
 

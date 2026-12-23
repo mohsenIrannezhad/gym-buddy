@@ -81,7 +81,7 @@ export function App() {
           ))}
         </nav>
 
-        {sheet?.k === 'exercise' && <ExerciseSheet key={sheet.id} id={sheet.id} at={sheet.at} />}
+        {sheet?.k === 'exercise' && <ExerciseSheet key={sheet.id + sheet.first} id={sheet.id} at={sheet.at} first={sheet.first} />}
         {sheet?.k === 'picker' && <PickerSheet title={sheet.title} onPick={sheet.onPick} />}
         {sheet?.k === 'custom' && <CustomSheet onDone={sheet.onDone} />}
       </div>

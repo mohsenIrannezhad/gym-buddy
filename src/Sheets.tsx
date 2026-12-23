@@ -27,7 +27,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 
 const names = (ms: MuscleId[]) => (ms.length ? ms.map((m) => MUSCLES[m].name).join(', ') : '—')
 
-export function ExerciseSheet({ id, at }: { id: string; at?: { dayId: string; index: number } }) {
+export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: string; index: number }; first?: 'history' }) {
   const { state, set, edit, open } = useStore()
   const e = exercise(id)
   const day = at && state.program.find((d) => d.id === at.dayId)
@@ -55,6 +55,12 @@ export function ExerciseSheet({ id, at }: { id: string; at?: { dayId: string; in
 
   return (
     <Shell title={e.name}>
+      {first === 'history' && (
+        <>
+          <Chart id={id} />
+          <h3 className="section">Muscles</h3>
+        </>
+      )}
       <BodyMap fill={roleFill(e)} />
       <Legend />
       <dl>
@@ -110,8 +116,12 @@ export function ExerciseSheet({ id, at }: { id: string; at?: { dayId: string; in
         </>
       )}
 
-      <h3 className="section">Progress</h3>
-      <Chart id={id} />
+      {first !== 'history' && (
+        <>
+          <h3 className="section">History</h3>
+          <Chart id={id} />
+        </>
+      )}
     </Shell>
   )
 }
