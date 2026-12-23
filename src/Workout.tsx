@@ -6,7 +6,7 @@ import { dayWork, daySets, heatFill, tally } from './analysis'
 import { exercise } from './data/exercises'
 import type { Day, ProgramItem } from './data/program'
 import { fmtDate, SessionSummary, setText, shortDate } from './shared'
-import { exerciseHistory, nextDay, sessionStats, startSession, uid, useStore, type Session, type SessionItem } from './store'
+import { activeMs, exerciseHistory, nextDay, sessionStats, startSession, uid, useStore, type Session, type SessionItem } from './store'
 
 const REST_OPTIONS = [0, 45, 60, 90, 120, 180]
 const clock = (sec: number) => {
@@ -49,11 +49,12 @@ export function RestSelect() {
   )
 }
 
-function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void }) {
+function Active({ s, onFinish }: { s: Session; onFinish: (s: Session, sure?: boolean) => void }) {
   const { state, set, open, restEnd, setRestEnd } = useStore()
   const [now, setNow] = useState(Date.now())
   const rung = useRef(restEnd)
   const [editing, setEditing] = useState(false)
+  const [stopping, setStopping] = useState(false)
 
   useEffect(() => {
     const h = setInterval(() => setNow(Date.now()), 500)
@@ -90,6 +91,19 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
   const st = sessionStats(s)
   const total = s.items.reduce((n, it) => n + it.sets.length, 0)
   const left = restEnd ? (restEnd - now) / 1000 : 0
+  const paused = !!s.pausedAt
+  const worked = activeMs(s, now) / 1000
+  const allDone = total > 0 && st.sets === total
+  const current = s.items.findIndex((it) => it.sets.some((x) => !x.done))
+  const pause = () => {
+    setRestEnd(0)
+    update((x) => (x.pausedAt ? x : { ...x, pausedAt: Date.now() }))
+  }
+  const resume = () => update((x) => (x.pausedAt ? { ...x, pausedMs: (x.pausedMs ?? 0) + (Date.now() - x.pausedAt), pausedAt: undefined } : x))
+  const discard = () => {
+    setRestEnd(0)
+    set((x) => ({ ...x, active: null }))
+  }
 
   return (
     <>
@@ -98,13 +112,51 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
         <button className="pill big" onClick={() => setEditing(!editing)}>
           {editing ? 'Done' : 'Edit'}
         </button>
-        <button className="finish" onClick={() => onFinish(s)} aria-label="Finish workout">
-          ✓
-        </button>
       </div>
-      <p className="accent">
-        {fmtDate(s.start)} · {st.sets}/{total} sets done
-      </p>
+      <div className={'wctl' + (paused ? ' paused' : '')}>
+        <div className="row">
+          <strong className="wclock grow">{clock(worked)}</strong>
+          <span className={'wstate' + (paused ? ' paused' : '')}>{paused ? 'Paused' : 'In progress'}</span>
+        </div>
+        <p className="muted small">
+          {fmtDate(s.start)}, started {new Date(s.start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {st.sets}/{total} sets done
+          {(s.pausedMs ?? 0) > 0 || paused ? ` · paused ${clock(((s.pausedMs ?? 0) + (s.pausedAt ? now - s.pausedAt : 0)) / 1000)}` : ''}
+        </p>
+        <div className="track" role="img" aria-label={`${st.sets} of ${total} sets done`}>
+          <i style={{ width: `${total ? (st.sets / total) * 100 : 0}%` }} />
+        </div>
+        {!stopping ? (
+          <div className="row gap wbtns">
+            <button className="secondary grow" onClick={paused ? resume : pause}>
+              {paused ? '▶ Resume' : '❚❚ Pause'}
+            </button>
+            <button className="wfinish grow" onClick={() => onFinish(s)}>
+              ✓ Finish
+            </button>
+            <button className="secondary" onClick={() => setStopping(true)} aria-label="Stop workout">
+              ■ Stop
+            </button>
+          </div>
+        ) : (
+          <div className="wstop">
+            <p>
+              <strong>Stop this workout?</strong>{' '}
+              {st.sets > 0 ? `${st.sets} set${st.sets === 1 ? '' : 's'} done so far.` : 'No sets are ticked yet.'}
+            </p>
+            {(st.sets > 0 || !!s.cardio?.length) && (
+              <button className="wfinish" onClick={() => onFinish(s, true)}>
+                Stop and save what I did
+              </button>
+            )}
+            <button className="danger" onClick={() => confirm('Discard this workout? Nothing will be saved.') && discard()}>
+              Stop and discard
+            </button>
+            <button className="secondary" onClick={() => setStopping(false)}>
+              Keep going
+            </button>
+          </div>
+        )}
+      </div>
       <input
         className="noteline"
         placeholder="Type a workout note…"
@@ -131,9 +183,13 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
             note={it.note}
             info={prev ? `Last ${shortDate(prev.t)}: ${prev.sets.map(setText).join(' ')} (${unitName()}×reps)` : undefined}
             hint={it.hint}
+            status={it.sets.length > 0 && it.sets.every((x) => x.done) ? 'done' : i === current ? 'current' : undefined}
+            progress={`${it.sets.filter((x) => x.done).length}/${it.sets.length}`}
             onSets={(fn) => setItem(i, (x) => ({ ...x, sets: fn(x.sets) }))}
             onNote={(note) => setItem(i, (x) => ({ ...x, note }))}
             onTick={(j, done) => {
+              // Ticking a set while paused means the workout is going again.
+              if (done) resume()
               setItem(i, (x) => ({ ...x, sets: x.sets.map((y, b) => (b !== j ? y : { ...y, done })) }))
               if (done && state.restSec) setRestEnd(Date.now() + state.restSec * 1000)
             }}
@@ -159,29 +215,34 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session) => void })
       >
         + Add exercise
       </button>
-      <button className="primary" onClick={() => onFinish(s)}>
-        Finish workout
-      </button>
-      <button
-        className="ghost wide"
-        onClick={() => {
-          if (!confirm('Discard this workout? Nothing will be saved.')) return
-          setRestEnd(0)
-          set((x) => ({ ...x, active: null }))
-        }}
-      >
-        Discard workout
+      <button className="wfinish" onClick={() => onFinish(s)}>
+        ✓ Finish workout
       </button>
 
-      <div className={'floater' + (left > 0 ? ' resting' : '')}>
-        {left > 0 ? (
+      <div className={'floater' + (paused ? ' paused' : left > 0 ? ' resting' : allDone ? ' resting' : '')}>
+        {paused ? (
+          <>
+            <b>Paused {clock(worked)}</b>
+            <button onClick={resume}>▶ Resume</button>
+          </>
+        ) : left > 0 ? (
           <>
             <b>Rest {clock(left + 0.99)}</b>
             <button onClick={() => setRestEnd(restEnd + 30000)}>+30 s</button>
             <button onClick={() => setRestEnd(0)}>Skip</button>
           </>
+        ) : allDone ? (
+          <>
+            <b>All sets done</b>
+            <button onClick={() => onFinish(s)}>✓ Finish</button>
+          </>
         ) : (
-          <b>{clock((now - s.start) / 1000)}</b>
+          <>
+            <b>{clock(worked)}</b>
+            <button onClick={pause} aria-label="Pause workout">
+              ❚❚
+            </button>
+          </>
         )}
       </div>
     </>
@@ -346,9 +407,15 @@ export function WorkoutsTab() {
     return (
       <Active
         s={state.active}
-        onFinish={(a) => {
-          if (sessionStats(a).sets === 0 && !a.cardio?.length && !confirm('No sets are ticked. Finish anyway?')) return
-          const done = { ...a, end: Date.now(), note: a.note?.trim() || undefined }
+        onFinish={(a, sure) => {
+          const ticked = sessionStats(a).sets
+          const open = a.items.reduce((n, it) => n + it.sets.length, 0) - ticked
+          if (ticked === 0 && !a.cardio?.length) {
+            if (!confirm('No sets are ticked. Finish anyway?')) return
+          } else if (open > 0 && !sure && !confirm(`${open} set${open === 1 ? ' is' : 's are'} not ticked. Finish and save the workout as it is?`)) return
+          const end = Date.now()
+          // A workout finished while paused ends at the moment it was paused.
+          const done: Session = { ...a, end, pausedMs: (a.pausedMs ?? 0) + (a.pausedAt ? end - a.pausedAt : 0), pausedAt: undefined, note: a.note?.trim() || undefined }
           set((x) => ({ ...x, sessions: [...x.sessions, done], active: null }))
           setRestEnd(0)
           setFinished(done)
@@ -368,6 +435,17 @@ export function WorkoutsTab() {
         <SessionSummary s={finished} />
         <button className="primary" onClick={() => setFinished(null)}>
           Close
+        </button>
+        <button
+          className="ghost wide"
+          onClick={() => {
+            // Reopen: the time since finishing counts as a pause.
+            const back: Session = { ...finished, end: undefined, pausedMs: (finished.pausedMs ?? 0) + (Date.now() - (finished.end ?? Date.now())) }
+            set((x) => ({ ...x, sessions: x.sessions.filter((y) => y.id !== finished.id), active: back }))
+            setFinished(null)
+          }}
+        >
+          Finished by mistake? Reopen this workout
         </button>
       </>
     )

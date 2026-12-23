@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { setCustomExercises } from './data/exercises'
 import type { Day } from './data/program'
 import { CardioSheet, ImportTextSheet, SettingsSheet } from './Settings'
+import { AddFoodSheet, FoodEditSheet, FoodEntrySheet, FoodsSheet, FoodTab, RecipeSheet, TargetsSheet } from './Food'
 import { CustomSheet, ExerciseSheet, PickerSheet } from './Sheets'
 import { setUnit } from './units'
 import { AddSupplementSheet, SupplementSheet, SupplementsTab } from './Supplements'
@@ -9,7 +10,8 @@ import { LogTab, MusclesTab } from './Tabs'
 import { WorkoutsTab } from './Workout'
 import { Ctx, load, save, type Sheet, type State, type Store } from './store'
 
-const TABS = ['workouts', 'muscles', 'supplements', 'log'] as const
+const TABS = ['workouts', 'muscles', 'food', 'supplements', 'log'] as const
+const TAB_LABEL: Record<(typeof TABS)[number], string> = { workouts: 'Workouts', muscles: 'Muscles', food: 'Food', supplements: 'Supps', log: 'Log' }
 type Tab = (typeof TABS)[number]
 
 export function App() {
@@ -59,6 +61,7 @@ export function App() {
         <main>
           {tab === 'workouts' && <WorkoutsTab />}
           {tab === 'muscles' && <MusclesTab />}
+          {tab === 'food' && <FoodTab />}
           {tab === 'supplements' && <SupplementsTab />}
           {tab === 'log' && <LogTab />}
         </main>
@@ -80,7 +83,7 @@ export function App() {
         <nav>
           {TABS.map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {t[0].toUpperCase() + t.slice(1)}
+              {TAB_LABEL[t]}
               {t === 'workouts' && state.active && <span className="live" />}
             </button>
           ))}
@@ -90,6 +93,12 @@ export function App() {
         {sheet?.k === 'picker' && <PickerSheet title={sheet.title} onPick={sheet.onPick} />}
         {sheet?.k === 'custom' && <CustomSheet onDone={sheet.onDone} />}
         {sheet?.k === 'settings' && <SettingsSheet />}
+        {sheet?.k === 'foodAdd' && <AddFoodSheet key={sheet.meal + sheet.day + sheet.first} meal={sheet.meal} day={sheet.day} first={sheet.first} />}
+        {sheet?.k === 'foodEntry' && <FoodEntrySheet id={sheet.id} />}
+        {sheet?.k === 'foodEdit' && <FoodEditSheet id={sheet.id} />}
+        {sheet?.k === 'recipe' && <RecipeSheet key={sheet.id ?? 'new'} id={sheet.id} />}
+        {sheet?.k === 'foods' && <FoodsSheet />}
+        {sheet?.k === 'targets' && <TargetsSheet />}
         {sheet?.k === 'suppAdd' && <AddSupplementSheet />}
         {sheet?.k === 'supp' && <SupplementSheet key={sheet.id} id={sheet.id} first={sheet.first} />}
         {sheet?.k === 'cardio' && <CardioSheet />}

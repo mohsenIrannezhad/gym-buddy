@@ -15,6 +15,9 @@ export function ExerciseCard<S extends AnySet>(p: {
   note?: string
   info?: string
   hint?: string
+  /** During a workout: whether this exercise is finished or the one to do next, and its set count. */
+  status?: 'done' | 'current'
+  progress?: string
   onSets: (fn: (sets: S[]) => S[]) => void
   onNote: (text: string) => void
   onTick?: (j: number, done: boolean) => void
@@ -23,10 +26,14 @@ export function ExerciseCard<S extends AnySet>(p: {
 }) {
   const e = exercise(p.exerciseId)
   return (
-    <section className="xcard">
+    <section className={'xcard' + (p.status ? ' ' + p.status : '')}>
       <button className="xhead" onClick={() => p.onOpen()}>
         <MiniMap fill={roleFill(e)} />
-        <span className="grow">{e.name}</span>
+        <span className="grow">
+          {e.name}
+          {p.status === 'current' && <span className="upnext">Up next</span>}
+        </span>
+        {p.progress && <span className={'xprog' + (p.status === 'done' ? ' done' : '')}>{p.status === 'done' ? '✓ ' : ''}{p.progress}</span>}
       </button>
       <div className="row">
         <button className="pill" onClick={() => p.onOpen('history')}>

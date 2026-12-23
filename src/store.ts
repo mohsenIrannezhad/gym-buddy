@@ -1,4 +1,5 @@
 import type { How, Preset } from './intake'
+import type { Food, FoodEntry, Meal, Profile } from './nutrition'
 import type { Product } from './products'
 import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
@@ -29,7 +30,13 @@ export interface Session {
   note?: string
   items: SessionItem[]
   cardio?: Cardio[]
+  /** Time spent paused so far, and when the current pause began. Paused time does not count as workout time. */
+  pausedMs?: number
+  pausedAt?: number
 }
+
+/** Time actually spent working out: from start to end (or now), minus pauses. */
+export const activeMs = (s: Session, now = Date.now()) => Math.max(0, (s.end ?? now) - s.start - (s.pausedMs ?? 0) - (s.pausedAt && !s.end ? now - s.pausedAt : 0))
 /**
  * How the next workout is made harder than the last one.
  * double: add a rep per set until the top of the rep range, then add weight and drop to the bottom.
@@ -91,6 +98,13 @@ export interface State {
   doses: Dose[]
   /** Body weight in kg, 0 when not entered. */
   bodyKg: number
+  /** Saved products, own foods and recipes. */
+  foods: Food[]
+  diary: FoodEntry[]
+  /** Millilitres of water per local day, keyed YYYY-MM-DD. */
+  water: Record<string, number>
+  weights: { t: number; kg: number }[]
+  profile: Profile
 }
 
 const KEY = 'gym-programmer-v1'
@@ -123,6 +137,11 @@ export function normalise(s: Partial<State> | null): State {
     supplements,
     doses,
     bodyKg: typeof s?.bodyKg === 'number' ? s.bodyKg : 0,
+    foods: Array.isArray(s?.foods) ? s.foods : [],
+    diary: Array.isArray(s?.diary) ? s.diary : [],
+    water: s?.water ?? {},
+    weights: Array.isArray(s?.weights) ? s.weights : [],
+    profile: { activity: 1.375, goal: 'maintain', ...s?.profile },
   }
 }
 
@@ -191,7 +210,7 @@ export function sessionStats(s: Session) {
   return {
     sets: done.length,
     volume: done.reduce((n, x) => n + x.reps * x.kg, 0),
-    minutes: Math.round(((s.end ?? Date.now()) - s.start) / 60000),
+    minutes: Math.round(activeMs(s) / 60000),
   }
 }
 
@@ -241,6 +260,12 @@ export type Sheet =
   | { k: 'custom'; onDone: (id: string) => void }
   | { k: 'settings' }
   | { k: 'suppAdd' }
+  | { k: 'foodAdd'; meal: Meal; day: string; first?: 'find' | 'scan' | 'photo' | 'new' | 'quick' }
+  | { k: 'foodEntry'; id: string }
+  | { k: 'foodEdit'; id: string }
+  | { k: 'recipe'; id?: string }
+  | { k: 'foods' }
+  | { k: 'targets' }
   | { k: 'supp'; id: string; first?: 'log' | 'product' | 'settings' }
   | { k: 'cardio' }
   | { k: 'import' }

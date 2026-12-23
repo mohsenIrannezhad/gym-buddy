@@ -69,7 +69,7 @@ const servings = (s: Supplement, amount: number) => {
   return undefined
 }
 /** Protein, energy and caffeine from the doses logged on one day, for products with label data. */
-function dayTotals(st: State, key: string) {
+export function dayTotals(st: State, key: string) {
   const t = { protein: 0, kcal: 0, caffeine: 0 }
   for (const d of st.doses) {
     if (dayKey(d.t) !== key) continue
@@ -499,7 +499,7 @@ function Stats({ s, doses }: { s: Supplement; doses: Dose[] }) {
   if (ways.length) rows.push(['Most often taken as', `${ways[0][0]} (${ways[0][1]}×)`])
   if (effects.length) rows.push(['Noted in the last 30 days', effects.map(([e, n]) => `${e} ${n}×`).join(', ')])
   return (
-    <table className="facts stats">
+    <table className="facts kv">
       <tbody>
         {rows.map(([k, v]) => (
           <tr key={k}>

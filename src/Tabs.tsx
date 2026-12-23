@@ -6,7 +6,9 @@ import { exercise, groupOf } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
 import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
 import { sessionStats, sessionWork, useStore, type State } from './store'
-import { takenIn } from './Supplements'
+import { dayNutrition } from './Food'
+import { targets } from './nutrition'
+import { dayKey as localDay, takenIn } from './Supplements'
 import { distName, toDist, toU, unitName } from './units'
 
 const DAY_MS = 864e5
@@ -136,6 +138,19 @@ function aiPrompt(state: State, question: string): string {
         ])
       : ['None logged yet, so base the answer on the program.']),
   ]
+  const foodDays = [...new Set(state.diary.filter((e) => e.t >= since).map((e) => localDay(e.t)))].sort()
+  if (foodDays.length) {
+    const tg = targets(state.profile, state.bodyKg)
+    lines.push(
+      '',
+      `FOOD DIARY, LAST 90 DAYS (${foodDays.length} days logged; targets ${tg.kcal} kcal, ${tg.protein} g protein, ${tg.carbs} g carbohydrate, ${tg.fat} g fat; goal: ${state.profile.goal})`,
+      ...foodDays.map((d) => {
+        const n = dayNutrition(state, d).total
+        return `${d}: ${Math.round(n.kcal)} kcal, protein ${Math.round(n.protein)} g, carbohydrate ${Math.round(n.carbs)} g, fat ${Math.round(n.fat)} g, fibre ${Math.round(n.fibre ?? 0)} g`
+      }),
+    )
+  }
+  if (state.weights.length) lines.push('', 'BODY WEIGHT LOG (kg)', ...state.weights.slice(-40).map((w) => `${localDay(w.t)}: ${Math.round(w.kg * 10) / 10}`))
   if (state.bodyKg) lines.push('', `Body weight: ${num(toU(state.bodyKg))} ${unitName()}`)
   if (state.supplements.length)
     lines.push('', 'SUPPLEMENTS (days taken out of the last 30)', ...state.supplements.map((s) => `- ${s.brand ? s.brand + ' ' : ''}${s.name}, usual amount ${s.amount} ${s.unit}: ${takenIn(state, s.id, 30)}`))
