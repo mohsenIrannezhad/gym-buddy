@@ -15,6 +15,7 @@ export const MUSCLES = {
   abs: { name: 'Abs (rectus abdominis)', group: 'Core' },
   obliques: { name: 'Obliques', group: 'Core' },
   glutes: { name: 'Glutes', group: 'Legs' },
+  abductors: { name: 'Hip abductors (gluteus medius)', group: 'Legs' },
   quads: { name: 'Quadriceps', group: 'Legs' },
   hamstrings: { name: 'Hamstrings', group: 'Legs' },
   adductors: { name: 'Adductors (inner thigh)', group: 'Legs' },
@@ -23,3 +24,4 @@ export const MUSCLES = {
 
 export type MuscleId = keyof typeof MUSCLES
 export const MUSCLE_IDS = Object.keys(MUSCLES) as MuscleId[]
+export const GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Legs'] as const

@@ -1,0 +1,271 @@
+import { useState } from 'react'
+import { BarChart, DotGrid } from './Chart'
+import { dayWork, eff, recommend, tally, type Work } from './analysis'
+import { exercise } from './data/exercises'
+import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
+import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
+import { defaultProgram, normalise, sessionStats, sessionWork, useStore, type State } from './store'
+import { RestSelect } from './Workout'
+
+const DAY_MS = 864e5
+
+export function MusclesTab() {
+  const { state, edit, perWeek, perWeekLogged } = useStore()
+  const [scope, setScope] = useState('all')
+  const span = scope.startsWith('last') ? Number(scope.slice(4)) : 0
+  const logged = state.sessions.filter((s) => s.start > Date.now() - span * DAY_MS)
+  const work: Work[] =
+    scope === 'all'
+      ? state.program.flatMap(dayWork)
+      : span
+        ? logged.flatMap(sessionWork)
+        : dayWork(state.program.find((d) => d.id === scope) ?? state.program[0])
+
+  const t = tally(work)
+  const groups = GROUPS.map((g) => ({
+    g,
+    v: MUSCLE_IDS.filter((m) => MUSCLES[m].group === g).reduce((n, m) => n + eff(t[m]), 0),
+  }))
+  const gmax = Math.max(1, ...groups.map((x) => x.v))
+
+  return (
+    <>
+      <h1>Muscles</h1>
+      <Chips
+        value={scope}
+        onChange={setScope}
+        options={[['all', 'Whole rotation'], ['last7', 'Last 7 days'], ['last14', 'Last 14 days'], ['last28', 'Last 28 days'], ...dayOptions(state.program)]}
+      />
+      {span > 0 && logged.length === 0 ? (
+        <p className="muted">No workouts logged in the last {span} days.</p>
+      ) : (
+        <>
+          {span > 0 && (
+            <p className="muted small">
+              {logged.length} workout{logged.length > 1 ? 's' : ''} logged in this period.
+            </p>
+          )}
+          <MuscleOverview key={scope} work={work} />
+          <div className="card">
+            <div className="row head">
+              <span className="grow">Body area</span>
+              <span>Effective sets</span>
+            </div>
+            {groups.map(({ g, v }) => (
+              <div className="row bar-row" key={g}>
+                <span className="grow">
+                  {g}
+                  <span className="bar" style={{ width: `${(v / gmax) * 100}%` }} />
+                </span>
+                <span className="muted">{num(v)}</span>
+              </div>
+            ))}
+            <p className="muted small">A primary set counts as 1 and a secondary set as 0.5. Warm-up sets are left out.</p>
+          </div>
+        </>
+      )}
+      {scope === 'all' && (
+        <>
+          <h2>Recommendations</h2>
+          <p className="muted small">
+            Based on {num(Math.round(perWeek * 10) / 10)} sessions a week
+            {perWeekLogged ? ' (your last 28 days)' : ' (assumed until you have logged four workouts)'}. Each button changes the
+            program and can be undone.
+          </p>
+          {recommend(state.program, perWeek).map((r, i) => (
+            <div className={'card rec ' + r.level} key={i}>
+              <h3>{r.title}</h3>
+              <p>{r.detail}</p>
+              {r.actions?.map((a) => (
+                <button className="action" key={a.label} onClick={() => edit(a.apply, a.label)}>
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </>
+      )}
+    </>
+  )
+}
+
+/** Monday 00:00 of the week containing t. */
+const weekStart = (t: number) => {
+  const d = new Date(t)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d
+}
+const dayKey = (t: number | Date) => new Date(t).toDateString()
+const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`)
+
+const PREFILL: [State['prefill'], string, string][] = [
+  ['any', 'Any workout', 'Last session in which you did the exercise.'],
+  ['same', 'Same workout', 'Last session of the same workout.'],
+  ['template', 'Workout plan', 'Fixed until you edit the workout.'],
+]
+
+export function LogTab() {
+  const { state, set, edit } = useStore()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [filter, setFilter] = useState('all')
+  const [q, setQ] = useState('')
+
+  // Weekly volume for the last 10 weeks; the label is the month name on the first week that starts in it.
+  const weeks = Array.from({ length: 10 }, (_, i) => {
+    const from = weekStart(Date.now())
+    from.setDate(from.getDate() - 7 * (9 - i))
+    const to = new Date(from)
+    to.setDate(to.getDate() + 7)
+    const kg = state.sessions
+      .filter((s) => s.start >= from.getTime() && s.start < to.getTime())
+      .reduce((n, s) => n + sessionStats(s).volume, 0)
+    return { x: i === 0 || from.getDate() <= 7 ? from.toLocaleDateString(undefined, { month: 'short' }) : '', v: Math.round(kg / 100) / 10 }
+  })
+
+  const dayNames = [...new Map(state.sessions.map((s) => [s.dayId, s.dayName])).entries()]
+  const query = q.trim().toLowerCase()
+  const shown = [...state.sessions]
+    .reverse()
+    .filter((s) => filter === 'all' || s.dayId === filter)
+    .filter(
+      (s) =>
+        !query ||
+        s.dayName.toLowerCase().includes(query) ||
+        s.note?.toLowerCase().includes(query) ||
+        s.items.some((it) => it.sets.some((x) => x.done) && exercise(it.exerciseId).name.toLowerCase().includes(query)),
+    )
+  const months = [...new Set(shown.map((s) => new Date(s.start).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })))]
+
+  const exportData = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `gym-buddy-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+  const importData = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      const s = JSON.parse(await f.text())
+      if (!Array.isArray(s.sessions)) throw new Error()
+      if (confirm(`Replace the data on this device with the ${s.sessions.length} workouts and the program from the file?`))
+        set(() => normalise(s))
+    } catch {
+      alert('That file is not a Gym Buddy backup.')
+    }
+  }
+
+  return (
+    <>
+      <div className="row">
+        <h1 className="grow">Log</h1>
+        <button className="pill big" onClick={exportData}>
+          Export
+        </button>
+      </div>
+
+      <h2 className="rule">Consistency</h2>
+      <div className="card">
+        <DotGrid label="Days with a workout, last 14 weeks" days={new Set(state.sessions.map((s) => dayKey(s.start)))} />
+      </div>
+
+      <h2 className="rule">Trends</h2>
+      <div className="card">
+        <h3>
+          Volume <span className="muted normal">tonnes lifted per week</span>
+        </h3>
+        <BarChart label="Tonnes lifted per week, last 10 weeks" bars={weeks} />
+      </div>
+
+      <h2 className="rule">
+        {state.sessions.length} session{state.sessions.length === 1 ? '' : 's'}
+      </h2>
+      {state.sessions.length === 0 ? (
+        <p className="muted">No workouts yet. Finished workouts appear here.</p>
+      ) : (
+        <>
+          <input className="search" placeholder="Filter by workout, exercise or note" value={q} onChange={(e) => setQ(e.target.value)} />
+          {dayNames.length > 1 && <Chips value={filter} onChange={setFilter} options={[['all', 'All'], ...dayNames]} />}
+          {shown.length === 0 && <p className="muted">No workout matches.</p>}
+        </>
+      )}
+      {months.map((month) => (
+        <div key={month}>
+          <h3 className="month">{month}</h3>
+          <div className="card list">
+            {shown
+              .filter((s) => new Date(s.start).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) === month)
+              .map((s) => {
+                const st = sessionStats(s)
+                const open = openId === s.id
+                const d = new Date(s.start)
+                return (
+                  <div className="link" key={s.id}>
+                    <button className="row" onClick={() => setOpenId(open ? null : s.id)}>
+                      <span className="datetile">
+                        <small>{d.toLocaleDateString(undefined, { weekday: 'short' })}</small>
+                        {d.getDate()}
+                      </span>
+                      <span className="grow">
+                        {s.dayName}
+                        <span className="muted small block">
+                          {d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {duration(st.minutes)} · {st.sets} sets
+                        </span>
+                      </span>
+                      <span className="muted">{open ? '▾' : '›'}</span>
+                    </button>
+                    {open && (
+                      <>
+                        <SessionSummary s={s} detail />
+                        <button
+                          className="ghost wide"
+                          onClick={() => confirm('Delete this workout?') && set((x) => ({ ...x, sessions: x.sessions.filter((y) => y.id !== s.id) }))}
+                        >
+                          Delete workout
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+          </div>
+        </div>
+      ))}
+
+      <h2 className="rule">Settings</h2>
+      <h3 className="month">Prefill sets from</h3>
+      <div className="card list">
+        {PREFILL.map(([id, title, sub]) => (
+          <button className="row link" key={id} onClick={() => set((s) => ({ ...s, prefill: id }))}>
+            <span className="grow">
+              {title}
+              <span className="muted small block">{sub}</span>
+            </span>
+            {state.prefill === id && <span className="accent tick">✓</span>}
+          </button>
+        ))}
+      </div>
+      <div className="card">
+        <RestSelect />
+      </div>
+      <p className="muted small">Workouts and your program are stored only in this browser. Export a backup file now and then.</p>
+      <div className="row gap">
+        <button className="secondary grow" onClick={exportData}>
+          Export backup
+        </button>
+        <label className="secondary grow file">
+          Import backup
+          <input type="file" accept="application/json" onChange={(e) => importData(e.target.files?.[0])} />
+        </label>
+      </div>
+      <button
+        className="ghost wide"
+        onClick={() => confirm('Reset the program to the original four days? Logged workouts are kept.') && edit(defaultProgram, 'Program reset')}
+      >
+        Reset program to original
+      </button>
+    </>
+  )
+}

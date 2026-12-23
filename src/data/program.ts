@@ -3,9 +3,13 @@ import type { ExerciseId } from './exercises'
 export interface SetPlan {
   reps: number
   kg: number
+  /** Warm-up sets are logged but do not count towards muscle volume. */
+  warm?: boolean
+  tag?: 'drop' | 'fail'
 }
 export interface ProgramItem {
-  exerciseId: ExerciseId
+  exerciseId: string
+  note?: string
   sets: SetPlan[]
 }
 export interface Day {
@@ -19,7 +23,8 @@ const it = (exerciseId: ExerciseId, reps: number[], kg: number[]): ProgramItem =
   sets: reps.map((r, i) => ({ reps: r, kg: kg[i] ?? 0 })),
 })
 
-export const PROGRAM: Day[] = [
+/** The program as first entered; the editable copy lives in app state. */
+export const DEFAULT_PROGRAM: Day[] = [
   {
     id: 'back',
     name: 'Day 1 · Back',

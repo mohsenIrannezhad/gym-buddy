@@ -1,0 +1,255 @@
+import { useMemo, useState } from 'react'
+import { BodyMap } from './BodyMap'
+import { eff, heatFill, ROLE_COLOR, tally, type Work } from './analysis'
+import { exercise } from './data/exercises'
+import { MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
+import type { Day } from './data/program'
+import { records, sessionStats, sessionWork, useStore, type Session } from './store'
+
+export const fmtDate = (t: number) =>
+  new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+export const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+export const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
+export const setText = (s: { reps: number; kg: number; warm?: boolean }) =>
+  `${s.warm ? 'w ' : ''}${s.reps}×${num(s.kg)}`
+
+/** Number field that can be emptied while typing; reports 0 for an empty field. */
+export function NumInput({ value, onChange, decimal }: { value: number; onChange: (n: number) => void; decimal?: boolean }) {
+  const [txt, setTxt] = useState(String(value))
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) {
+    setSeen(value)
+    if (Number(txt.replace(',', '.')) !== value) setTxt(String(value))
+  }
+  return (
+    <input
+      type="text"
+      inputMode={decimal ? 'decimal' : 'numeric'}
+      value={txt}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^0-9.,]/g, '')
+        setTxt(t)
+        const n = Number(t.replace(',', '.'))
+        if (Number.isFinite(n)) onChange(n)
+      }}
+    />
+  )
+}
+
+export interface AnySet {
+  reps: number
+  kg: number
+  warm?: boolean
+  tag?: 'drop' | 'fail'
+  done?: boolean
+}
+const tagLabel = (s: AnySet) => (s.warm ? 'warm-up' : s.tag === 'drop' ? 'drop set' : s.tag === 'fail' ? 'to failure' : '')
+/** Each tap on the tag cell moves one step: none → warm-up → drop set → to failure → none. */
+const nextTag = (s: AnySet): Partial<AnySet> =>
+  s.warm ? { warm: false, tag: 'drop' } : s.tag === 'drop' ? { tag: 'fail' } : s.tag === 'fail' ? { tag: undefined } : { warm: true }
+
+/**
+ * The set table used for logging a workout and for editing the plan:
+ * set | kg | reps | tag | last column (tick when logging, remove when planning).
+ */
+export function SetTable(p: {
+  sets: AnySet[]
+  onChange: (j: number, change: Partial<AnySet>) => void
+  onTick?: (j: number, done: boolean) => void
+  onRemove?: (j: number) => void
+  onAdd: () => void
+}) {
+  return (
+    <>
+      <div className="settable">
+        <div className="st-row st-head">
+          <span>set</span>
+          <span>kg</span>
+          <span>reps</span>
+          <span>tag</span>
+          <span>{p.onTick ? '✓' : ''}</span>
+        </div>
+        <div className="st-body">
+          {p.sets.map((s, j) => (
+            <div className={'st-row' + (s.done ? ' done' : '')} key={j}>
+              <span className="st-no">{s.warm ? 'W' : j + 1}</span>
+              <NumInput decimal value={s.kg} onChange={(n) => p.onChange(j, { kg: n })} />
+              <NumInput value={s.reps} onChange={(n) => p.onChange(j, { reps: n })} />
+              <button className={tagLabel(s) ? 'st-tag set' : 'st-tag'} onClick={() => p.onChange(j, nextTag(s))}>
+                {tagLabel(s) || 'tag'}
+              </button>
+              {p.onTick ? (
+                <button className={s.done ? 'st-check on' : 'st-check'} onClick={() => p.onTick!(j, !s.done)} aria-label={`Set ${j + 1} done`}>
+                  ✓
+                </button>
+              ) : (
+                <button className="st-check" disabled={p.sets.length === 1} onClick={() => p.onRemove?.(j)} aria-label={`Remove set ${j + 1}`}>
+                  −
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <button className="addset" onClick={p.onAdd}>
+        + Add set
+      </button>
+    </>
+  )
+}
+
+export function Legend() {
+  return (
+    <div className="legend">
+      {(['primary', 'secondary', 'involved'] as const).map((r) => (
+        <span key={r}>
+          <span className="dot" style={{ background: ROLE_COLOR[r] }} />
+          {r}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export function Chips({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
+  return (
+    <div className="chips">
+      {options.map(([id, label]) => (
+        <button key={id} className={value === id ? 'chip on' : 'chip'} onClick={() => onChange(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+export const dayOptions = (program: Day[]): [string, string][] => program.map((d) => [d.id, d.name])
+
+/** Heat map of a set of work, with a tappable muscle list. */
+export function MuscleOverview({ work }: { work: Work[] }) {
+  const [picked, setPicked] = useState<MuscleId | null>(null)
+  const t = useMemo(() => tally(work), [work])
+  const rows = MUSCLE_IDS.filter((m) => t[m].p + t[m].s + t[m].i > 0).sort((a, b) => eff(t[b]) - eff(t[a]))
+  const max = Math.max(1, ...rows.map((m) => eff(t[m])))
+  const untouched = MUSCLE_IDS.filter((m) => !rows.includes(m))
+  const toggle = (m: MuscleId) => setPicked(picked === m ? null : m)
+
+  const hits = picked
+    ? work
+        .filter((w) => w.sets > 0)
+        .flatMap((w) => {
+          const e = exercise(w.exerciseId)
+          const role: keyof typeof ROLE_COLOR | null = e.primary.includes(picked)
+            ? 'primary'
+            : e.secondary.includes(picked)
+              ? 'secondary'
+              : e.involved.includes(picked)
+                ? 'involved'
+                : null
+          return role ? [{ name: e.name, sets: w.sets, role }] : []
+        })
+    : []
+
+  return (
+    <>
+      <BodyMap fill={heatFill(t)} picked={picked} onPick={toggle} />
+      <p className="hint">Brighter red means more sets. Tap a muscle or a row for details.</p>
+      {picked && (
+        <div className="card">
+          <h3>{MUSCLES[picked].name}</h3>
+          {hits.length === 0 && <p className="muted">Not trained here.</p>}
+          {hits.map((h, i) => (
+            <div className="row" key={i}>
+              <span className="dot" style={{ background: ROLE_COLOR[h.role] }} />
+              <span className="grow">{h.name}</span>
+              <span className="muted nowrap">
+                {h.sets} sets · {h.role}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="card">
+        <div className="row head">
+          <span className="grow">Muscle</span>
+          <span>Primary / secondary sets</span>
+        </div>
+        {rows.map((m) => (
+          <button className={'row bar-row' + (picked === m ? ' on' : '')} key={m} onClick={() => toggle(m)}>
+            <span className="grow">
+              {MUSCLES[m].name}
+              <span className="bar" style={{ width: `${(eff(t[m]) / max) * 100}%` }} />
+            </span>
+            <span className="muted">
+              {t[m].p} / {t[m].s}
+            </span>
+          </button>
+        ))}
+        {untouched.length > 0 && (
+          <p className="muted small">Not trained: {untouched.map((m) => MUSCLES[m].name).join(', ')}</p>
+        )}
+      </div>
+    </>
+  )
+}
+
+export function SessionSummary({ s, detail }: { s: Session; detail?: boolean }) {
+  const { state } = useStore()
+  const st = sessionStats(s)
+  const prs = records(s, state.sessions)
+  return (
+    <>
+      <div className="stats">
+        <div>
+          <b>{st.sets}</b>
+          <span>sets</span>
+        </div>
+        <div>
+          <b>{Math.round(st.volume).toLocaleString()}</b>
+          <span>kg lifted</span>
+        </div>
+        <div>
+          <b>{st.minutes}</b>
+          <span>minutes</span>
+        </div>
+      </div>
+      {prs.length > 0 && (
+        <div className="card rec good">
+          <h3>
+            {prs.length} personal record{prs.length > 1 ? 's' : ''}
+          </h3>
+          {prs.map((r) => (
+            <div className="row" key={r.exerciseId}>
+              <span className="grow">{exercise(r.exerciseId).name}</span>
+              <span className="muted nowrap">
+                {r.reps} × {num(r.kg)} kg
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {s.note && <p className="note">{s.note}</p>}
+      <MuscleOverview work={sessionWork(s)} />
+      {detail && (
+        <div className="card">
+          {s.items
+            .filter((it) => it.sets.some((x) => x.done))
+            .map((it, i) => (
+              <div className="row link top" key={i}>
+                <span className="grow">
+                  {exercise(it.exerciseId).name}
+                  <span className="muted small block">
+                    {it.sets
+                      .filter((x) => x.done)
+                      .map(setText)
+                      .join('  ')}{' '}
+                    kg
+                  </span>
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
+    </>
+  )
+}

@@ -1,4 +1,4 @@
-import type { MuscleId } from './muscles'
+import { MUSCLES, type MuscleId } from './muscles'
 
 export interface Exercise {
   name: string
@@ -64,7 +64,65 @@ export const EXERCISES = {
   leg_curl_lying: ex('Machine lying leg curl', ['hamstrings'], [], ['calves'], 'First two sets single leg, last two both legs.'),
   hack_squat: ex('Hack squat', ['quads'], ['glutes', 'adductors'], ['hamstrings']),
   calf_raise_standing: ex('Machine standing calf raise', ['calves']),
+
+  // Library: not in the original program, available to add
+  pull_up: ex('Pull-up', ['lats'], ['biceps', 'mid_back', 'rear_delt'], ['forearms', 'abs']),
+  chin_up: ex('Chin-up', ['lats', 'biceps'], ['mid_back', 'rear_delt'], ['forearms', 'abs']),
+  lat_pulldown_close: ex('Close grip lat pulldown', ['lats'], ['biceps', 'mid_back'], ['forearms', 'rear_delt']),
+  row_barbell: ex('Barbell bent-over row', ['lats', 'mid_back'], ['rear_delt', 'biceps', 'erectors'], ['forearms', 'hamstrings', 'glutes']),
+  deadlift: ex('Deadlift', ['erectors', 'glutes', 'hamstrings'], ['quads', 'traps_upper', 'lats'], ['forearms', 'mid_back', 'abs']),
+  rdl: ex('Romanian deadlift', ['hamstrings', 'glutes'], ['erectors'], ['forearms', 'lats', 'adductors']),
+  hip_thrust: ex('Hip thrust', ['glutes'], ['hamstrings'], ['quads', 'abs', 'abductors']),
+  glute_kickback_cable: ex('Cable glute kickback', ['glutes'], ['hamstrings'], ['erectors']),
+  abductor_machine: ex('Hip abductor machine', ['abductors'], ['glutes']),
+  adductor_machine: ex('Hip adductor machine', ['adductors']),
+  squat_barbell: ex('Barbell back squat', ['quads', 'glutes'], ['adductors', 'erectors'], ['hamstrings', 'abs', 'calves']),
+  lunge_db: ex('Dumbbell lunge', ['quads', 'glutes'], ['adductors', 'hamstrings'], ['abductors', 'calves', 'abs']),
+  split_squat_bulgarian: ex('Bulgarian split squat', ['quads', 'glutes'], ['adductors', 'hamstrings'], ['abductors', 'calves']),
+  leg_press_45: ex('45° leg press', ['quads'], ['glutes', 'adductors', 'hamstrings'], ['calves']),
+  calf_raise_seated: ex('Seated calf raise', ['calves']),
+  calf_raise_leg_press: ex('Leg press calf raise', ['calves']),
+  cable_crunch: ex('Cable crunch', ['abs'], ['obliques']),
+  crunch_machine: ex('Ab crunch machine', ['abs'], ['obliques']),
+  leg_raise_hanging: ex('Hanging leg raise', ['abs'], ['obliques'], ['forearms', 'quads']),
+  ab_wheel: ex('Ab wheel rollout', ['abs'], ['obliques', 'lats'], ['triceps', 'erectors']),
+  plank: ex('Plank', ['abs'], ['obliques'], ['erectors', 'glutes', 'front_delt'], 'Enter seconds held as reps.'),
+  woodchop_cable: ex('Cable woodchop', ['obliques'], ['abs'], ['front_delt', 'glutes']),
+  side_plank: ex('Side plank', ['obliques'], ['abs', 'abductors'], ['glutes'], 'Enter seconds held as reps.'),
+  curl_db: ex('Dumbbell biceps curl', ['biceps'], ['forearms']),
+  curl_hammer: ex('Hammer curl', ['biceps', 'forearms']),
+  curl_incline_db: ex('Incline dumbbell curl', ['biceps'], ['forearms']),
+  curl_preacher: ex('Preacher curl', ['biceps'], ['forearms']),
+  curl_barbell: ex('Barbell curl', ['biceps'], ['forearms']),
+  triceps_overhead_cable: ex('Cable overhead triceps extension', ['triceps'], [], ['abs', 'forearms']),
+  triceps_rope_pushdown: ex('Cable rope triceps pushdown', ['triceps'], [], ['forearms']),
+  skull_crusher: ex('Lying triceps extension (skull crusher)', ['triceps'], [], ['forearms']),
+  dips: ex('Dips', ['triceps', 'chest_lower'], ['front_delt'], ['abs']),
+  bench_close_grip: ex('Close grip bench press', ['triceps'], ['chest_lower', 'front_delt'], ['chest_upper']),
+  bench_incline_barbell: ex('Barbell incline bench press', ['chest_upper'], ['chest_lower', 'front_delt', 'triceps']),
+  push_up: ex('Push-up', ['chest_lower'], ['chest_upper', 'front_delt', 'triceps'], ['abs']),
+  raise_lateral_cable: ex('Cable lateral raise', ['side_delt'], ['traps_upper'], ['rotator_cuff']),
+  rear_delt_fly_cable: ex('Cable rear delt fly', ['rear_delt'], ['mid_back'], ['rotator_cuff']),
+  upright_row: ex('Upright row', ['side_delt', 'traps_upper'], ['front_delt', 'biceps'], ['forearms']),
+  wrist_curl: ex('Wrist curl', ['forearms']),
+  farmer_carry: ex("Farmer's carry", ['forearms', 'traps_upper'], ['abs', 'obliques'], ['glutes', 'calves'], 'Enter metres or seconds as reps.'),
 } satisfies Record<string, Exercise>
 
 export type ExerciseId = keyof typeof EXERCISES
-export const exercise = (id: string): Exercise => (EXERCISES as Record<string, Exercise>)[id]
+
+const UNKNOWN: Exercise = { name: 'Unknown exercise', primary: [], secondary: [], involved: [] }
+let custom: Record<string, Exercise> = {}
+
+/** Exercises the user created; kept in app state and registered here on every render. */
+export const setCustomExercises = (c: Record<string, Exercise>) => {
+  custom = c
+}
+export const exercise = (id: string): Exercise =>
+  (EXERCISES as Record<string, Exercise>)[id] ?? custom[id] ?? UNKNOWN
+
+export const allExercises = (): [string, Exercise][] =>
+  [...Object.entries(EXERCISES as Record<string, Exercise>), ...Object.entries(custom)].sort((a, b) =>
+    a[1].name.localeCompare(b[1].name),
+  )
+
+export const groupOf = (e: Exercise): string => (e.primary[0] ? MUSCLES[e.primary[0]].group : 'Other')

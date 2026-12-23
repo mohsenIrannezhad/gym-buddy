@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "icon": "node scripts/make-icon.ts",
+    "icon:png": "node scripts/make-icon.ts && pwsh -NoProfile -File scripts/make-icon-png.ps1",
+    "build": "node scripts/make-icon.ts && tsc --noEmit && vite build",
     "preview": "vite preview --host"
   },
   "dependencies": {

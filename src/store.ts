@@ -1,10 +1,19 @@
-import { PROGRAM, type Day } from './data/program'
+import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
+import type { Exercise } from './data/exercises'
+import { DEFAULT_PROGRAM, type Day } from './data/program'
 
 export interface SessionSet {
   reps: number
   kg: number
   done: boolean
+  warm?: boolean
+  tag?: 'drop' | 'fail'
+}
+export interface SessionItem {
+  exerciseId: string
+  note?: string
+  sets: SessionSet[]
 }
 export interface Session {
   id: string
@@ -12,49 +21,71 @@ export interface Session {
   dayName: string
   start: number
   end?: number
-  items: { exerciseId: string; sets: SessionSet[] }[]
+  note?: string
+  items: SessionItem[]
 }
 export interface State {
+  program: Day[]
+  custom: Record<string, Exercise>
   sessions: Session[]
   active: Session | null
+  restSec: number
+  /** Where a new workout's sets come from: the last session of any workout, of the same workout, or the plan. */
+  prefill: 'any' | 'same' | 'template'
 }
 
 const KEY = 'gym-programmer-v1'
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
+
+/** Accepts anything shaped like a saved state (including older versions and backups). */
+export function normalise(s: Partial<State> | null): State {
+  return {
+    program: Array.isArray(s?.program) && s.program.length ? s.program : clone(DEFAULT_PROGRAM),
+    custom: s?.custom ?? {},
+    sessions: Array.isArray(s?.sessions) ? s.sessions : [],
+    active: s?.active ?? null,
+    restSec: typeof s?.restSec === 'number' ? s.restSec : 90,
+    prefill: s?.prefill ?? 'same',
+  }
+}
 
 export function load(): State {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (s && Array.isArray(s.sessions)) return { sessions: s.sessions, active: s.active ?? null }
+    return normalise(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
   } catch {
-    /* fall through to empty state */
+    return normalise(null)
   }
-  return { sessions: [], active: null }
 }
-
 export const save = (s: State) => localStorage.setItem(KEY, JSON.stringify(s))
+export const defaultProgram = () => clone(DEFAULT_PROGRAM)
 
 /** The day after the most recently finished one, wrapping around the rotation. */
-export function nextDay(sessions: Session[]): Day {
+export function nextDay(program: Day[], sessions: Session[]): Day {
   const last = sessions[sessions.length - 1]
-  const i = last ? PROGRAM.findIndex((d) => d.id === last.dayId) : -1
-  return PROGRAM[(i + 1) % PROGRAM.length]
+  const i = last ? program.findIndex((d) => d.id === last.dayId) : -1
+  return program[(i + 1) % program.length]
 }
 
 /** New session for a day, pre-filled with what was actually done last time. */
-export function startSession(day: Day, sessions: Session[]): Session {
-  const prev = [...sessions].reverse().find((s) => s.dayId === day.id)
+export function startSession(day: Day, sessions: Session[], prefill: State['prefill']): Session {
+  const back = [...sessions].reverse()
   return {
-    id: Date.now().toString(36),
+    id: uid(),
     dayId: day.id,
     dayName: day.name,
     start: Date.now(),
     items: day.items.map((it) => {
-      const before = prev?.items.find((p) => p.exerciseId === it.exerciseId)
+      const used = (p: SessionItem) => p.exerciseId === it.exerciseId && p.sets.some((x) => x.done)
+      const from =
+        prefill === 'template' ? undefined : prefill === 'same' ? back.find((s) => s.dayId === day.id) : back.find((s) => s.items.some(used))
+      const before = from?.items.find(used)
       return {
         exerciseId: it.exerciseId,
+        note: it.note,
         sets: it.sets.map((s, i) => {
           const b = before?.sets[i]
-          return b?.done ? { reps: b.reps, kg: b.kg, done: false } : { ...s, done: false }
+          return { reps: b?.done ? b.reps : s.reps, kg: b?.done ? b.kg : s.kg, warm: s.warm, tag: s.tag, done: false }
         }),
       }
     }),
@@ -62,7 +93,7 @@ export function startSession(day: Day, sessions: Session[]): Session {
 }
 
 export const sessionWork = (s: Session): Work[] =>
-  s.items.map((it) => ({ exerciseId: it.exerciseId, sets: it.sets.filter((x) => x.done).length }))
+  s.items.map((it) => ({ exerciseId: it.exerciseId, sets: it.sets.filter((x) => x.done && !x.warm).length }))
 
 export function sessionStats(s: Session) {
   const done = s.items.flatMap((it) => it.sets.filter((x) => x.done))
@@ -72,3 +103,62 @@ export function sessionStats(s: Session) {
     minutes: Math.round(((s.end ?? Date.now()) - s.start) / 60000),
   }
 }
+
+/** Estimated one-rep max (Epley). */
+export const e1rm = (x: { reps: number; kg: number }) => x.kg * (1 + x.reps / 30)
+
+const bestSet = (it: SessionItem) =>
+  it.sets.filter((x) => x.done && !x.warm && x.kg > 0).sort((a, b) => e1rm(b) - e1rm(a))[0]
+
+export interface HistoryPoint {
+  t: number
+  kg: number
+  reps: number
+  e1rm: number
+  sets: SessionSet[]
+}
+/** One point per workout in which the exercise was done, oldest first. */
+export function exerciseHistory(sessions: Session[], exerciseId: string): HistoryPoint[] {
+  const out: HistoryPoint[] = []
+  for (const s of sessions)
+    for (const it of s.items) {
+      if (it.exerciseId !== exerciseId) continue
+      const done = it.sets.filter((x) => x.done)
+      if (!done.length) continue
+      const b = bestSet(it)
+      out.push({ t: s.start, kg: b?.kg ?? 0, reps: b?.reps ?? 0, e1rm: b ? e1rm(b) : 0, sets: done })
+    }
+  return out
+}
+
+/** Exercises where this session beat every earlier session's best estimated 1RM. */
+export function records(s: Session, all: Session[]) {
+  const earlier = all.filter((x) => x.start < s.start)
+  return s.items.flatMap((it) => {
+    const b = bestSet(it)
+    if (!b) return []
+    const prev = exerciseHistory(earlier, it.exerciseId).filter((h) => h.e1rm > 0)
+    if (!prev.length || e1rm(b) <= Math.max(...prev.map((h) => h.e1rm)) + 1e-9) return []
+    return [{ exerciseId: it.exerciseId, kg: b.kg, reps: b.reps }]
+  })
+}
+
+export type Sheet =
+  | { k: 'exercise'; id: string; at?: { dayId: string; index: number } }
+  | { k: 'picker'; title: string; onPick: (id: string) => void }
+  | { k: 'custom'; onDone: (id: string) => void }
+
+export interface Store {
+  state: State
+  set: (fn: (s: State) => State) => void
+  /** Change the program; with a message, shows a toast that can undo the change. */
+  edit: (fn: (p: Day[]) => Day[], msg?: string) => void
+  open: (sheet: Sheet | null) => void
+  /** Sessions per week used for weekly estimates, and whether it comes from real logs. */
+  perWeek: number
+  perWeekLogged: boolean
+  restEnd: number
+  setRestEnd: (t: number) => void
+}
+export const Ctx = createContext<Store>(null as unknown as Store)
+export const useStore = () => useContext(Ctx)
