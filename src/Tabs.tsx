@@ -100,6 +100,44 @@ const weekStart = (t: number) => {
 const dayKey = (t: number | Date) => new Date(t).toDateString()
 const duration = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`)
 
+const AI_QUESTIONS: [string, string][] = [
+  ['Review my last 90 days', 'Review my last 90 days of training. What is going well, what is not, and what should I change first?'],
+  ['Spot gaps in my training', 'Spot the gaps in my training: muscles or movement patterns I neglect, imbalances, and exercises that overlap too much. Suggest specific additions and removals.'],
+  ['Help me break through plateaus', 'Find the exercises where my weights or reps have stalled and give me a concrete plan to progress on each.'],
+]
+
+/** Plain-text summary of the program and the last 90 days, to paste into an AI assistant. */
+function aiPrompt(state: State, question: string): string {
+  const since = Date.now() - 90 * DAY_MS
+  const recent = state.sessions.filter((s) => s.start >= since)
+  const sets = (xs: { reps: number; kg: number; warm?: boolean }[]) => xs.map((x) => `${x.warm ? 'w' : ''}${num(x.kg)}x${x.reps}`).join(' ')
+  const t = tally(recent.flatMap(sessionWork))
+  const lines = [
+    question,
+    '',
+    'Notation: sets are written kg x reps; a leading w marks a warm-up set.',
+    'I rotate through these workouts in order, 2 to 4 gym days a week.',
+    '',
+    'MY PROGRAM',
+    ...state.program.flatMap((d) => [`${d.name}:`, ...d.items.map((it) => `- ${exercise(it.exerciseId).name}: ${sets(it.sets)}${it.note ? ` (${it.note})` : ''}`)]),
+    '',
+    `LOGGED WORKOUTS, LAST 90 DAYS (${recent.length})`,
+    ...(recent.length
+      ? recent.flatMap((s) => [
+          `${new Date(s.start).toISOString().slice(0, 10)} ${s.dayName}, ${sessionStats(s).minutes} min${s.note ? `, note: ${s.note}` : ''}`,
+          ...s.items.filter((it) => it.sets.some((x) => x.done)).map((it) => `- ${exercise(it.exerciseId).name}: ${sets(it.sets.filter((x) => x.done))}`),
+        ])
+      : ['None logged yet, so base the answer on the program.']),
+  ]
+  if (recent.length)
+    lines.push(
+      '',
+      'WORKING SETS PER MUSCLE OVER THOSE 90 DAYS (primary / secondary)',
+      ...MUSCLE_IDS.map((m) => `- ${MUSCLES[m].name}: ${t[m].p} / ${t[m].s}`),
+    )
+  return lines.join('\n')
+}
+
 /** Fixed colour per body area (validated categorical palette for the dark surface). */
 const GROUP_COLOR: Record<string, string> = { Chest: '#338ced', Back: '#e76624', Shoulders: '#00a888', Arms: '#d28e05', Core: '#e24d8b', Legs: '#0aac23' }
 
@@ -112,6 +150,21 @@ const PREFILL: [State['prefill'], string, string][] = [
 export function LogTab() {
   const { state, set, edit, open: openSheet } = useStore()
   const [more, setMore] = useState(false)
+  const [ai, setAi] = useState(false)
+  const askAi = async (question: string) => {
+    const text = aiPrompt(state, question)
+    try {
+      const file = new File([text], 'Gym Buddy - last 90 days.txt', { type: 'text/plain' })
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: 'Gym Buddy – last 90 days' })
+      if (navigator.share) return await navigator.share({ text })
+      await navigator.clipboard.writeText(text)
+      alert('Copied. Paste it into Claude, ChatGPT or Gemini.')
+    } catch (e) {
+      // Closing the share sheet is not an error; anything else falls back to the clipboard.
+      if ((e as Error).name === 'AbortError') return
+      await navigator.clipboard.writeText(text).then(() => alert('Copied. Paste it into Claude, ChatGPT or Gemini.')).catch(() => alert('Could not share or copy the text.'))
+    }
+  }
   const [openId, setOpenId] = useState<string | null>(null)
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
@@ -188,10 +241,29 @@ export function LogTab() {
     <>
       <div className="row">
         <h1 className="grow">Log</h1>
+        <button className="pill big" onClick={() => setAi(true)} aria-label="Ask an AI about my training">
+          ✦ Ask AI
+        </button>
         <button className="pill big" onClick={exportData}>
           Export
         </button>
       </div>
+
+      {ai && (
+        <div className="sheet-back centre" onClick={() => setAi(false)}>
+          <div className="menu" onClick={() => setAi(false)}>
+            <p className="muted small">
+              Sends your program and last 90 days as text to an AI app you choose, such as Claude, ChatGPT or Gemini.
+            </p>
+            {AI_QUESTIONS.map(([title, question]) => (
+              <button key={title} onClick={() => askAi(question)}>
+                {title}
+              </button>
+            ))}
+            <button>Cancel</button>
+          </div>
+        </div>
+      )}
 
       <h2 className="rule">Consistency</h2>
       <div className="card">
