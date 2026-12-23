@@ -178,7 +178,37 @@ export function parseLabel(text: string): { n: Partial<Nutr>; found: NutrKey[] }
     if (key === 'sodium') n.salt ??= Math.round(v * 2.5 * 100) / 100
     else if (key !== 'kj' && n[key] === undefined) n[key] = v
   })
+  repair(n)
   return { n, found: NUTR_KEYS.filter((k) => n[k] !== undefined) }
+}
+
+/**
+ * A lost decimal comma turns "7,0 g" into 70. The stated energy shows when that happened: try each
+ * macro at a tenth of its value and keep the combination that matches the energy, if one does.
+ */
+function repair(n: Partial<Nutr>) {
+  for (const k of ['protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat'] as const) if ((n[k] ?? 0) > 100) n[k] = n[k]! / 10
+  const kcal = n.kcal
+  const implied = (p = n.protein ?? 0, c = n.carbs ?? 0, f = n.fat ?? 0) => p * 4 + c * 4 + f * 9 + (n.fibre ?? 0) * 2
+  if (kcal && Math.abs(implied() - kcal) > kcal * 0.2) {
+    let best: { err: number; changes: number; v: [number, number, number] } | null = null
+    for (const p of [1, 10])
+      for (const c of [1, 10])
+        for (const f of [1, 10]) {
+          const v: [number, number, number] = [(n.protein ?? 0) / p, (n.carbs ?? 0) / c, (n.fat ?? 0) / f]
+          const err = Math.abs(implied(...v) - kcal) / kcal
+          const changes = (p > 1 ? 1 : 0) + (c > 1 ? 1 : 0) + (f > 1 ? 1 : 0)
+          if (err <= 0.12 && (!best || changes < best.changes || (changes === best.changes && err < best.err))) best = { err, changes, v }
+        }
+    if (best) {
+      if (n.protein !== undefined) n.protein = best.v[0]
+      if (n.carbs !== undefined) n.carbs = best.v[1]
+      if (n.fat !== undefined) n.fat = best.v[2]
+    }
+  }
+  // A part cannot be larger than the whole it belongs to.
+  if (n.sugar !== undefined && n.carbs !== undefined && n.sugar > n.carbs) n.sugar = n.sugar / 10
+  if (n.satFat !== undefined && n.fat !== undefined && n.satFat > n.fat) n.satFat = n.satFat / 10
 }
 
 // ---- Open Food Facts ----

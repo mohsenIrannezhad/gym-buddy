@@ -61,11 +61,12 @@ export async function scanLive(video: HTMLVideoElement, onCode: (code: string) =
   }
 }
 
-/** Recognise the text in a photo. The recogniser is downloaded the first time (a few MB). */
+/** Recognise the text in a photo. The recogniser and its English and Swedish language data are downloaded the first time. */
 export async function readText(file: Blob, onProgress: (fraction: number, status: string) => void): Promise<string> {
   const canvas = await toCanvas(file, 2200, 1800)
   const { createWorker } = await import('tesseract.js')
-  const worker = await createWorker('eng', 1, { logger: (m: { progress: number; status: string }) => onProgress(m.progress, m.status) })
+  // English and Swedish together: Swedish adds å, ä and ö and the Swedish label vocabulary.
+  const worker = await createWorker(['eng', 'swe'], 1, { logger: (m: { progress: number; status: string }) => onProgress(m.progress, m.status) })
   try {
     // Mode 4 reads the page as columns of text, which suits a table.
     await worker.setParameters({ tessedit_pageseg_mode: '4' as never, preserve_interword_spaces: '1' })

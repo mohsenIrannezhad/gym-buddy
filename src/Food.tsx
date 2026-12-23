@@ -609,7 +609,7 @@ function LabelPhoto({ barcode, onSave }: { barcode?: string; onSave: (f: Omit<Fo
     <>
       <p className="muted small">
         Photograph the nutrition table on the pack: straight on, filling the frame, in good light, without glare. The numbers are read on your phone and you can correct them
-        before saving. The photo is not uploaded or stored. The first use downloads the text reader (a few MB).
+        before saving. English and Swedish labels are read (and most other European languages for the main values). The photo is not uploaded or stored. The first use downloads the text reader and its language data (about 10 MB).
       </p>
       <label className="primary file">
         {progress ? `Reading… ${r0(progress[0] * 100)}%` : 'Take or choose a photo'}
