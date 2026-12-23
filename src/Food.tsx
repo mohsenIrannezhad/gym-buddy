@@ -30,7 +30,8 @@ import {
   type Targets,
 } from './nutrition'
 import { decodeImage, readText, scanLive } from './scan'
-import { Shell } from './Settings'
+import { sessionKcal } from './cardio'
+import { PersonalDetails, Shell } from './Settings'
 import { NumInput } from './shared'
 import { uid, useStore, type State } from './store'
 import { dayKey, dayTotals } from './Supplements'
@@ -1014,30 +1015,7 @@ export function TargetsSheet() {
   const calc = targets({ ...p, manual: undefined }, state.bodyKg)
   return (
     <Shell title="Targets">
-      <div className="row setting">
-        <span className="grow">Sex</span>
-        <div className="segment small">
-          {(['m', 'f'] as const).map((s) => (
-            <button key={s} className={p.sex === s ? 'on' : ''} onClick={() => setP({ sex: s })}>
-              {s === 'm' ? 'Male' : 'Female'}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="row gap fields">
-        <label>
-          <NumInput value={p.age ?? 0} onChange={(v) => setP({ age: v > 0 ? v : undefined })} />
-          age
-        </label>
-        <label>
-          <NumInput value={p.heightCm ?? 0} onChange={(v) => setP({ heightCm: v > 0 ? v : undefined })} />
-          height, cm
-        </label>
-        <label>
-          <NumInput decimal value={r1(toU(state.bodyKg))} onChange={(v) => set((s) => ({ ...s, bodyKg: fromU(Math.max(0, v)) }))} />
-          weight, {unitName()}
-        </label>
-      </div>
+      <PersonalDetails />
       <h3 className="section">Activity outside the gym</h3>
       <div className="card list flat">
         {ACTIVITY.map(([v, title, sub]) => (
@@ -1113,6 +1091,7 @@ export function FoodTab() {
   const yesterday = dayKey(noon(day) - DAY)
   const copyFrom = entriesOn(state, yesterday)
   const trained = state.sessions.some((s) => dayKey(s.start) === day && s.items.length)
+  const burned = state.sessions.filter((s) => dayKey(s.start) === day).reduce((n, s) => n + sessionKcal(s, state.bodyKg), 0)
 
   const series = Array.from({ length: period }, (_, i) => dayKey(Date.now() - (period - 1 - i) * DAY)).map((d) => ({ d, n: dayNutrition(state, d).total }))
   const logged = series.filter((s) => s.n.kcal > 0)
@@ -1165,6 +1144,7 @@ export function FoodTab() {
         <p className="muted small">
           {(total.sugar ?? 0) > 0 || (total.salt ?? 0) > 0 ? `Sugars ${r0(total.sugar)} g · saturated fat ${r0(total.satFat)} g · salt ${r1(total.salt)} g. ` : ''}
           {supp.protein >= 1 || supp.kcal >= 1 ? `Includes ${r0(supp.protein)} g protein and ${r0(supp.kcal)} kcal from supplements. ` : ''}
+          {burned > 0 && `Exercise today used about ${burned} kcal; your activity level already allows for regular training, so it is not added to the target. `}
           {tg.basis === 'default' && 'Targets are placeholders until you fill in Targets.'}
         </p>
       </div>

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { cardioKcal, DEFAULT_KG, INTENSITY, metOf, SPORTS, usesPace } from './cardio'
 import { exercise } from './data/exercises'
 import type { Cardio } from './data/program'
 import { parseHevy, parseProgramText, type TextImport } from './importers'
@@ -7,7 +8,6 @@ import { defaultProgram, normalise, uid, useStore, type Progression, type State 
 import { distName, fromDist, fromU, toDist, toU, unitName } from './units'
 import { RestSelect } from './Workout'
 
-export const CARDIO_KINDS = ['Bike', 'Treadmill', 'Run', 'Walk', 'Rowing', 'Elliptical', 'Stairs', 'Swim', 'Other']
 
 export function Shell({ title, children }: { title: string; children: ReactNode }) {
   const { open } = useStore()
@@ -95,6 +95,9 @@ export function SettingsSheet() {
 
   return (
     <Shell title="Settings">
+      <h3 className="section">Personal details</h3>
+      <PersonalDetails />
+      <h3 className="section">Units and timer</h3>
       <div className="row setting">
         <span className="grow">Weight unit</span>
         <div className="segment small">
@@ -178,7 +181,7 @@ export function CardioSheet() {
   const { set, open } = useStore()
   const [c, setC] = useState<Cardio>({ kind: 'Bike', minutes: 10, km: 0 })
   return (
-    <Shell title="Log cardio">
+    <Shell title="Log cardio or sport">
       <CardioFields c={c} onChange={setC} />
       <button
         className="primary"
@@ -199,27 +202,103 @@ export function CardioSheet() {
 }
 
 export function CardioFields({ c, onChange, onRemove }: { c: Cardio; onChange: (c: Cardio) => void; onRemove?: () => void }) {
+  const { state } = useStore()
+  const known = SPORTS.some(([, list]) => list.some((s) => s.name === c.kind))
+  const estimate = cardioKcal({ ...c, kcal: undefined }, state.bodyKg)
   return (
-    <div className="row gap fields">
-      <select value={c.kind} onChange={(e) => onChange({ ...c, kind: e.target.value })} aria-label="Cardio type">
-        {CARDIO_KINDS.map((k) => (
-          <option key={k}>{k}</option>
-        ))}
-      </select>
-      <label>
-        <NumInput value={c.minutes} onChange={(n) => onChange({ ...c, minutes: n })} />
-        min
-      </label>
-      <label>
-        <NumInput decimal value={toDist(c.km)} onChange={(n) => onChange({ ...c, km: fromDist(n) })} />
-        {distName()}
-      </label>
-      {onRemove && (
-        <button className="minus" onClick={onRemove} aria-label="Remove cardio">
-          −
-        </button>
-      )}
+    <div className="cardio">
+      <div className="row gap fields">
+        <select value={c.kind} onChange={(e) => onChange({ ...c, kind: e.target.value })} aria-label="Activity">
+          {!known && <option>{c.kind}</option>}
+          {SPORTS.map(([group, list]) => (
+            <optgroup key={group} label={group}>
+              {list.map((s) => (
+                <option key={s.name}>{s.name}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <label>
+          <NumInput value={c.minutes} onChange={(n) => onChange({ ...c, minutes: n })} />
+          min
+        </label>
+        <label>
+          <NumInput decimal value={toDist(c.km)} onChange={(n) => onChange({ ...c, km: fromDist(n) })} />
+          {distName()}
+        </label>
+        {onRemove && (
+          <button className="minus" onClick={onRemove} aria-label="Remove cardio">
+            −
+          </button>
+        )}
+      </div>
+      <div className="row gap fields">
+        <label>
+          <select value={c.intensity ?? 'moderate'} disabled={usesPace(c)} onChange={(e) => onChange({ ...c, intensity: e.target.value as Cardio['intensity'] })}>
+            {INTENSITY.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {usesPace(c) ? 'effort, from your pace' : 'effort'}
+        </label>
+        <label>
+          <NumInput value={c.kcal ?? estimate} onChange={(n) => onChange({ ...c, kcal: n > 0 && n !== estimate ? n : undefined })} />
+          kcal {c.kcal === undefined ? '(estimate)' : '(yours)'}
+        </label>
+        {c.kcal !== undefined && (
+          <button className="pill" onClick={() => onChange({ ...c, kcal: undefined })}>
+            Use estimate
+          </button>
+        )}
+      </div>
+      <p className="muted small">
+        About {estimate} kcal: {Math.round(metOf(c) * 10) / 10} MET × {Math.round(toU(state.bodyKg || DEFAULT_KG))} {unitName()} × {c.minutes} min
+        {state.bodyKg ? '' : ' (weight assumed; add yours in Settings)'}. A rough figure, usually within about 20%. Type your own if a watch or machine gave one.
+      </p>
     </div>
+  )
+}
+
+/** Sex, age, height and weight: used for energy targets, calorie estimates and supplement amounts. */
+export function PersonalDetails() {
+  const { state, set } = useStore()
+  const p = state.profile
+  const setP = (c: Partial<State['profile']>) => set((s) => ({ ...s, profile: { ...s.profile, ...c } }))
+  const m = (p.heightCm ?? 0) / 100
+  const bmi = m > 0 && state.bodyKg > 0 ? state.bodyKg / (m * m) : 0
+  return (
+    <>
+      <div className="row setting">
+        <span className="grow">Sex</span>
+        <div className="segment small">
+          {(['m', 'f'] as const).map((s) => (
+            <button key={s} className={p.sex === s ? 'on' : ''} onClick={() => setP({ sex: s })}>
+              {s === 'm' ? 'Male' : 'Female'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="row gap fields">
+        <label>
+          <NumInput value={p.age ?? 0} onChange={(v) => setP({ age: v > 0 ? v : undefined })} />
+          age
+        </label>
+        <label>
+          <NumInput value={p.heightCm ?? 0} onChange={(v) => setP({ heightCm: v > 0 ? v : undefined })} />
+          height, cm
+        </label>
+        <label>
+          <NumInput decimal value={Math.round(toU(state.bodyKg) * 10) / 10} onChange={(v) => set((s) => ({ ...s, bodyKg: fromU(Math.max(0, v)) }))} />
+          weight, {unitName()}
+        </label>
+      </div>
+      <p className="muted small">
+        Used for calorie estimates, food targets and supplement amounts. Stored only on this device.
+        {bmi > 0 && ` Body mass index ${Math.round(bmi * 10) / 10}; it does not tell muscle from fat, so read it loosely if you lift.`}
+      </p>
+    </>
   )
 }
 

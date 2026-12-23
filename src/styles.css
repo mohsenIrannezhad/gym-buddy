@@ -1646,3 +1646,12 @@ label.primary.file {
   margin: 0;
   font-size: 15px;
 }
+
+.cardio {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.cardio:first-of-type {
+  border-top: 0;
+}
+

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
 import { eff, heatFill, ROLE_COLOR, ROLE_LABEL, tally, type Work } from './analysis'
 import { distName, fromU, toDist, toU, unitName } from './units'
+import { cardioKcal, sessionKcal, strengthKcal } from './cardio'
 import { exercise } from './data/exercises'
 import { MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
 import type { Day } from './data/program'
@@ -285,11 +286,17 @@ export function SessionSummary({ s, detail }: { s: Session; detail?: boolean }) 
           ))}
         </div>
       )}
+      {sessionKcal(s, state.bodyKg) > 0 && (
+        <p className="muted small">
+          About {sessionKcal(s, state.bodyKg)} kcal used{strengthKcal(s, state.bodyKg) > 0 && s.cardio?.length ? ` (${strengthKcal(s, state.bodyKg)} lifting)` : ''}. A rough estimate
+          from your body weight and the time.
+        </p>
+      )}
       {s.note && <p className="note">{s.note}</p>}
       {s.cardio?.map((c, i) => (
         <p className="note" key={i}>
-          Cardio: {c.kind}, {c.minutes} min
-          {c.km > 0 && `, ${toDist(c.km)} ${distName()}`}
+          {c.kind}: {c.minutes} min
+          {c.km > 0 && `, ${toDist(c.km)} ${distName()}`} · about {cardioKcal(c, state.bodyKg)} kcal
         </p>
       ))}
       <MuscleOverview work={sessionWork(s)} />

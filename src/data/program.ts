@@ -17,6 +17,10 @@ export interface Cardio {
   kind: string
   minutes: number
   km: number
+  /** How hard it was; used for the energy estimate when no distance gives the pace. */
+  intensity?: 'easy' | 'moderate' | 'hard'
+  /** Energy in kcal typed by the user (for example from a watch), replacing the estimate. */
+  kcal?: number
 }
 export interface Day {
   id: string
