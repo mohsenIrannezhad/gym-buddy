@@ -5,6 +5,7 @@ import { CardioSheet, ImportTextSheet, SettingsSheet } from './Settings'
 import { AddFoodSheet, FoodEditSheet, FoodEntrySheet, FoodsSheet, FoodTab, RecipeSheet, TargetsSheet } from './Food'
 import { CustomSheet, ExerciseSheet, PickerSheet } from './Sheets'
 import { setUnit } from './units'
+import { setFigure } from './data/bodyShapes'
 import { AddSupplementSheet, SupplementSheet, SupplementsTab } from './Supplements'
 import { LogTab, MusclesTab } from './Tabs'
 import { WorkoutsTab } from './Workout'
@@ -19,6 +20,7 @@ export function App() {
   useEffect(() => save(state), [state])
   setCustomExercises(state.custom)
   setUnit(state.unit, state.dist)
+  setFigure(state.figure, state.profile.sex === 'f')
 
   const [tab, setTab] = useState<Tab>(() => {
     const h = location.hash.slice(1) as Tab
@@ -30,6 +32,23 @@ export function App() {
   }, [tab])
 
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  // While a sheet is open the page behind it must not scroll. Pinning the body is the only
+  // way that also holds on iOS; the scroll position is put back when the sheet closes.
+  const sheetOpen = sheet !== null
+  useEffect(() => {
+    if (!sheetOpen) return
+    const y = window.scrollY
+    const b = document.body.style
+    b.position = 'fixed'
+    b.top = `-${y}px`
+    b.left = '0'
+    b.right = '0'
+    b.overflow = 'hidden'
+    return () => {
+      b.position = b.top = b.left = b.right = b.overflow = ''
+      window.scrollTo(0, y)
+    }
+  }, [sheetOpen])
   const [restEnd, setRestEnd] = useState(0)
   const [toast, setToast] = useState<{ text: string; undo: () => void } | null>(null)
   const toastTimer = useRef(0)

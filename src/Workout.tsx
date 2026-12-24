@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BodyMap } from './BodyMap'
 import { CardioCard, ExerciseCard, ReorderList, swap } from './Cards'
 import { unitName } from './units'
+import { cardioName } from './cardio'
 import { dayWork, daySets, heatFill, tally } from './analysis'
 import { exercise } from './data/exercises'
 import type { Day, ProgramItem } from './data/program'
@@ -119,7 +120,7 @@ function Active({ s, onFinish }: { s: Session; onFinish: (s: Session, sure?: boo
           <span className={'wstate' + (paused ? ' paused' : '')}>{paused ? 'Paused' : 'In progress'}</span>
         </div>
         <p className="muted small">
-          {fmtDate(s.start)}, started {new Date(s.start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {st.sets}/{total} sets done
+          {fmtDate(s.start)}, started {new Date(s.start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {total ? `/ sets done` : 'cardio only'}
           {(s.pausedMs ?? 0) > 0 || paused ? ` · paused ${clock(((s.pausedMs ?? 0) + (s.pausedAt ? now - s.pausedAt : 0)) / 1000)}` : ''}
         </p>
         <div className="track" role="img" aria-label={`${st.sets} of ${total} sets done`}>
@@ -383,13 +384,13 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
       <div className="startbar">
         <button
           className="primary"
-          disabled={day.items.length === 0}
+          disabled={day.items.length === 0 && !day.cardio?.length}
           onClick={() => {
             set((x) => ({ ...x, active: startSession(day, x) }))
             window.scrollTo(0, 0)
           }}
         >
-          {day.items.length ? 'Start workout' : 'Add exercises to start'}
+          {day.items.length || day.cardio?.length ? 'Start workout' : 'Add an exercise or cardio to start'}
         </button>
       </div>
     </>
@@ -502,7 +503,12 @@ export function WorkoutsTab() {
                   </span>
                 ))}
                 {d.items.length > 4 && <span className="muted small block">+ {d.items.length - 4} more exercises</span>}
-                {d.items.length === 0 && <span className="muted small block">No exercises yet</span>}
+                {d.cardio?.map((c, i) => (
+                  <span className="muted small block" key={'c' + i}>
+                    {c.minutes} min {cardioName(c)}
+                  </span>
+                ))}
+                {d.items.length === 0 && !d.cardio?.length && <span className="muted small block">Nothing added yet</span>}
                 <span className="accent small block">{agoText(last?.start)}</span>
               </span>
               <span className="muted">›</span>

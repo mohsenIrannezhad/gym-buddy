@@ -6,6 +6,7 @@ import type { Work } from './analysis'
 import type { Exercise } from './data/exercises'
 import { DEFAULT_PROGRAM, type Cardio, type Day } from './data/program'
 import { toU, unitName, type DistUnit, type Unit } from './units'
+import type { FigureStyle } from './data/bodyShapes'
 
 export interface SessionSet {
   reps: number
@@ -95,6 +96,8 @@ export interface State {
   unit: Unit
   /** Unit distances are shown and typed in; they are stored in km. */
   dist: DistUnit
+  /** How the body figure is drawn. Its shape follows the sex in the profile. */
+  figure: FigureStyle
   progression: Progression
   supplements: Supplement[]
   doses: Dose[]
@@ -136,6 +139,7 @@ export function normalise(s: Partial<State> | null): State {
     prefill: s?.prefill ?? 'same',
     unit: s?.unit === 'lb' ? 'lb' : 'kg',
     dist: s?.dist === 'km' || s?.dist === 'mi' || s?.dist === 'm' ? s.dist : s?.unit === 'lb' ? 'mi' : 'm',
+    figure: s?.figure === 'classic' ? 'classic' : 'shaded',
     progression: { model: 'none', min: 8, max: 12, inc: 2.5, ...s?.progression },
     supplements,
     doses,

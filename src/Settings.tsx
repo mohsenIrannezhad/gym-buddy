@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { cardioKcal, DEFAULT_KG, INTENSITY, metOf, SPORTS, usesPace } from './cardio'
+import { BodyMap } from './BodyMap'
+import { roleFill, ROLE_COLOR } from './analysis'
+import { cardioKcal, cardioMuscles, cardioName, DEFAULT_KG, INTENSITY, metOf, SPORTS, STYLES, usesPace } from './cardio'
+import { MUSCLES } from './data/muscles'
 import { exercise } from './data/exercises'
 import type { Cardio } from './data/program'
 import { parseHevy, parseIronotes, parseProgramText, type HevyImport, type TextImport } from './importers'
@@ -97,6 +100,22 @@ export function SettingsSheet() {
     <Shell title="Settings">
       <h3 className="section">Personal details</h3>
       <PersonalDetails />
+      <h3 className="section">Body figure</h3>
+      <div className="row setting">
+        <span className="grow">Style</span>
+        <div className="segment small">
+          {(['shaded', 'classic'] as const).map((f) => (
+            <button key={f} className={state.figure === f ? 'on' : ''} onClick={() => set((s) => ({ ...s, figure: f }))}>
+              {f === 'shaded' ? 'Shaded' : 'Classic'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <BodyMap fill={() => undefined} />
+      <p className="muted small">
+        Shaded draws the muscles with light and depth; Classic is the flat figure. The figure is drawn in female proportions when Sex is
+        set to Female, otherwise in male proportions.
+      </p>
       <h3 className="section">Units and timer</h3>
       <div className="row setting">
         <span className="grow">Weight unit</span>
@@ -188,8 +207,8 @@ export function SettingsSheet() {
       <button
         className="secondary"
         onClick={() =>
-          confirm('Put all settings back to their defaults (kg, metres, 90 s rest, prefill from the same workout, progression off)? Your workouts, log, food and supplements are kept.') &&
-          set((s) => ({ ...s, unit: 'kg', dist: 'm', restSec: 90, prefill: 'same', progression: { model: 'none', min: 8, max: 12, inc: 2.5 } }))
+          confirm('Put all settings back to their defaults (kg, metres, shaded figure, 90 s rest, prefill from the same workout, progression off)? Your workouts, log, food and supplements are kept.') &&
+          set((s) => ({ ...s, unit: 'kg', dist: 'm', figure: 'shaded', restSec: 90, prefill: 'same', progression: { model: 'none', min: 8, max: 12, inc: 2.5 } }))
         }
       >
         Reset to default settings
@@ -234,10 +253,12 @@ export function CardioFields({ c, onChange, onRemove }: { c: Cardio; onChange: (
   const { state } = useStore()
   const known = SPORTS.some(([, list]) => list.some((s) => s.name === c.kind))
   const estimate = cardioKcal({ ...c, kcal: undefined }, state.bodyKg)
+  const styles = STYLES[c.kind]
+  const worked = cardioMuscles(c)
   return (
     <div className="cardio">
       <div className="crow">
-        <select className="grow" value={c.kind} onChange={(e) => onChange({ ...c, kind: e.target.value })} aria-label="Activity">
+        <select className="grow" value={c.kind} onChange={(e) => onChange({ ...c, kind: e.target.value, style: undefined })} aria-label="Activity">
           {!known && <option>{c.kind}</option>}
           {SPORTS.map(([group, list]) => (
             <optgroup key={group} label={group}>
@@ -253,6 +274,16 @@ export function CardioFields({ c, onChange, onRemove }: { c: Cardio; onChange: (
           </button>
         )}
       </div>
+      {styles && (
+        <label className="crow">
+          <span className="grow">{styles.label}</span>
+          <select className="wide" value={c.style ?? styles.list[0].name} onChange={(e) => onChange({ ...c, style: e.target.value })}>
+            {styles.list.map((s) => (
+              <option key={s.name}>{s.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="crow">
         <span className="grow">Duration</span>
         <NumInput value={c.minutes} onChange={(n) => onChange({ ...c, minutes: n })} />
@@ -282,7 +313,35 @@ export function CardioFields({ c, onChange, onRemove }: { c: Cardio; onChange: (
         <button className="pill" onClick={() => onChange({ ...c, kcal: undefined })}>
           Use the estimate ({estimate} kcal)
         </button>
-      )}      <p className="muted small">
+      )}      {worked && (
+        <details className="fold">
+          <summary>
+            Muscles worked
+            <span className="muted small"> · {worked.primary.map((m) => MUSCLES[m].name.replace(/ \(.*/, '')).join(', ')}</span>
+          </summary>
+          <BodyMap fill={roleFill(worked)} />
+          <div className="legend">
+            <span>
+              <span className="dot" style={{ background: ROLE_COLOR.primary }} />
+              Doing most of the work
+            </span>
+            <span>
+              <span className="dot" style={{ background: ROLE_COLOR.secondary }} />
+              Also working
+            </span>
+          </div>
+          <p className="small">
+            <b style={{ color: ROLE_COLOR.primary }}>Main:</b> {worked.primary.map((m) => MUSCLES[m].name).join(', ')}
+          </p>
+          <p className="small">
+            <b style={{ color: ROLE_COLOR.secondary }}>Also:</b> {worked.secondary.map((m) => MUSCLES[m].name).join(', ')}
+          </p>
+          <p className="muted small">
+            A general picture of {cardioName(c).toLowerCase()}; technique and terrain shift the load. Cardio is not counted in the sets-per-muscle totals.
+          </p>
+        </details>
+      )}
+      <p className="muted small">
         Rough estimate: {Math.round(metOf(c) * 10) / 10} MET × {Math.round(toU(state.bodyKg || DEFAULT_KG))} {unitName()} × {c.minutes} min
         {state.bodyKg ? '' : ' (weight assumed; add yours in Settings)'}. Type your own if a watch or machine gave one.
       </p>

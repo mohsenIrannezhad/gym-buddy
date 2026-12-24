@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
 import { eff, heatFill, ROLE_COLOR, ROLE_HELP, ROLE_LABEL, tally, type Work } from './analysis'
 import { distName, fromU, toDist, toU, unitName } from './units'
-import { cardioKcal, sessionKcal, strengthKcal } from './cardio'
+import { cardioKcal, cardioName, sessionKcal, strengthKcal } from './cardio'
 import { exercise } from './data/exercises'
 import { MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
 import type { Day } from './data/program'
@@ -312,7 +312,7 @@ export function SessionSummary({ s, detail }: { s: Session; detail?: boolean }) 
       {s.note && <p className="note">{s.note}</p>}
       {s.cardio?.map((c, i) => (
         <p className="note" key={i}>
-          {c.kind}: {c.minutes} min
+          {cardioName(c)}: {c.minutes} min
           {c.km > 0 && `, ${toDist(c.km)} ${distName()}`} · about {cardioKcal(c, state.bodyKg)} kcal
         </p>
       ))}

@@ -15,6 +15,8 @@ export interface ProgramItem {
 /** A bout of cardio; distance is stored in km and is 0 when not recorded. */
 export interface Cardio {
   kind: string
+  /** Variant of the activity, where it changes the muscles and effort (for example the swimming stroke). */
+  style?: string
   minutes: number
   km: number
   /** How hard it was; used for the energy estimate when no distance gives the pace. */

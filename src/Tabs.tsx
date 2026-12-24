@@ -6,7 +6,7 @@ import { exercise, groupOf } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
 import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
 import { sessionStats, sessionWork, useStore, type State } from './store'
-import { cardioKcal, sessionKcal } from './cardio'
+import { cardioKcal, cardioName, sessionKcal } from './cardio'
 import { dayNutrition } from './Food'
 import { targets } from './nutrition'
 import { dayKey as localDay, takenIn } from './Supplements'
@@ -134,7 +134,7 @@ function aiPrompt(state: State, question: string): string {
     ...(recent.length
       ? recent.flatMap((s) => [
           `${new Date(s.start).toISOString().slice(0, 10)} ${s.dayName}, ${sessionStats(s).minutes} min${s.note ? `, note: ${s.note}` : ''}`,
-          ...(s.cardio ?? []).map((c) => `- Cardio, ${c.kind}: ${c.minutes} min${c.km ? `, ${c.km} km` : ''}, about ${cardioKcal(c, state.bodyKg)} kcal`),
+          ...(s.cardio ?? []).map((c) => `- Cardio, ${cardioName(c)}: ${c.minutes} min${c.km ? `, ${c.km} km` : ''}, about ${cardioKcal(c, state.bodyKg)} kcal`),
           ...s.items.filter((it) => it.sets.some((x) => x.done)).map((it) => `- ${exercise(it.exerciseId).name}: ${sets(it.sets.filter((x) => x.done))}`),
         ])
       : ['None logged yet, so base the answer on the program.']),
@@ -361,7 +361,7 @@ export function LogTab() {
                         <span className="muted small block">
                           {d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · {duration(st.minutes)}
                           {st.sets > 0 && ` · ${st.sets} sets`}
-                          {s.cardio?.map((c) => ` · ${c.kind} ${c.minutes} min${c.km ? ` ${toDist(c.km)} ${distName()}` : ''}`)}
+                          {s.cardio?.map((c) => ` · ${cardioName(c)} ${c.minutes} min${c.km ? ` ${toDist(c.km)} ${distName()}` : ''}`)}
                           {sessionKcal(s, state.bodyKg) > 0 && ` · ≈${sessionKcal(s, state.bodyKg)} kcal`}
                         </span>
                       </span>

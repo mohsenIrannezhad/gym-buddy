@@ -1737,3 +1737,42 @@ label.crow > select {
   margin: 4px 0;
   font-size: 13.5px;
 }
+
+/* ---- sheets keep their own scrolling ---- */
+.sheet {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.sheet-back {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* ---- shaded body figure ---- */
+svg.shaded .body-base {
+  fill: url(#gb-skin);
+}
+svg.shaded .body-detail {
+  fill: #6f7887;
+}
+svg.shaded .muscle {
+  fill: #7f8999;
+  stroke: #10131a;
+  stroke-width: 0.9;
+}
+svg.shaded .muscle.picked {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.minimap svg.shaded .muscle {
+  stroke-width: 0;
+}
+label.crow > select.wide {
+  width: 190px;
+}
+.cardio .fold {
+  margin: 6px 0;
+}
+.cardio .fold summary {
+  cursor: pointer;
+}

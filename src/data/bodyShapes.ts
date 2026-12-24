@@ -125,3 +125,120 @@ export const DEEP_BACK: Shape[] = [
   ['hamstrings', 'M119,236 C123,236.5 127.5,234.5 131,231 C132.5,247 131.3,268 127.6,289 C124.6,290 122,290 120,289 C120.5,272 120.3,254 119,236 Z', 'Biceps femoris, short head, and semimembranosus'],
   ['calves', 'M106,318 C112,313.5 122.5,313.5 128.5,318 C129.6,332 127.5,348 123.3,364 C122.4,369 122,374 122,378 L110.4,378 C110,372 109,364 107.5,356 C105.3,344 105,330 106,318 Z', 'Soleus'],
 ]
+
+// ---- the same figure in female proportions ----
+// Made by reshaping every path of the figure above, so both figures stay one drawing:
+// narrower shoulders and waist, wider hips, slightly slimmer arms and lower legs.
+
+const STOPS: [y: number, k: number][] = [
+  [0, 0.94], [56, 0.9], [70, 0.87], [105, 0.88], [128, 0.84], [156, 0.8], [182, 0.96], [208, 1.09], [240, 1.07], [275, 1.0], [300, 0.95], [400, 0.93],
+]
+function widthAt(y: number): number {
+  for (let i = 1; i < STOPS.length; i++)
+    if (y <= STOPS[i][0]) {
+      const [y0, k0] = STOPS[i - 1]
+      const [y1, k1] = STOPS[i]
+      const t = (y - y0) / (y1 - y0)
+      const s = t * t * (3 - 2 * t)
+      return k0 + (k1 - k0) * s
+    }
+  return STOPS[STOPS.length - 1][1]
+}
+/** Torso and legs scale about the centre line; the hanging arm moves in with the shoulder instead. */
+function reshape(x: number, y: number): number {
+  const dx = x - 100
+  const body = dx * widthAt(y)
+  if (y < 96 || y > 250 || dx < 37) return 100 + body
+  const arm = 53 + (dx - 53) * 0.9 - 6.5
+  const w = Math.min(1, (dx - 37) / 3)
+  return 100 + body + (arm - body) * w
+}
+
+const ARGS: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 }
+const r1 = (n: number) => Math.round(n * 10) / 10
+/** Rewrites a path with absolute commands and every point passed through `reshape`. */
+function warp(d: string): string {
+  const tok = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? []
+  const out: string[] = []
+  let i = 0
+  let cmd = ''
+  let x = 0
+  let y = 0
+  let sx = 0
+  let sy = 0
+  while (i < tok.length) {
+    if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++]
+    const up = cmd.toUpperCase()
+    const rel = cmd !== up
+    const n = ARGS[up]
+    if (up === 'Z') {
+      out.push('Z')
+      x = sx
+      y = sy
+      continue
+    }
+    const a = tok.slice(i, i + n).map(Number)
+    i += n
+    const pt = (px: number, py: number) => {
+      const ax = rel ? x + px : px
+      const ay = rel ? y + py : py
+      return [ax, ay] as const
+    }
+    const fmt = (p: readonly [number, number]) => `${r1(reshape(p[0], p[1]))},${r1(p[1])}`
+    if (up === 'H' || up === 'V') {
+      const p: [number, number] = up === 'H' ? [rel ? x + a[0] : a[0], y] : [x, rel ? y + a[0] : a[0]]
+      out.push('L' + fmt(p))
+      ;[x, y] = p
+    } else if (up === 'A') {
+      const p = pt(a[5], a[6])
+      const k = widthAt((y + p[1]) / 2)
+      out.push(`A${r1(a[0] * k)},${a[1]} ${a[2]} ${a[3]} ${a[4]} ${fmt(p)}`)
+      ;[x, y] = p
+    } else {
+      const pts: (readonly [number, number])[] = []
+      for (let j = 0; j < n; j += 2) pts.push(pt(a[j], a[j + 1]))
+      out.push(up + pts.map(fmt).join(' '))
+      ;[x, y] = pts[pts.length - 1]
+      if (up === 'M') {
+        sx = x
+        sy = y
+        // Further pairs after a move are lines.
+        cmd = rel ? 'l' : 'L'
+      }
+    }
+  }
+  return out.join(' ')
+}
+
+export interface Figure {
+  HEAD: string
+  SILHOUETTE: string
+  DETAIL_FRONT: string[]
+  DETAIL_BACK: string[]
+  FRONT: Shape[]
+  BACK: Shape[]
+  DEEP_FRONT: Shape[]
+  DEEP_BACK: Shape[]
+}
+export const MALE: Figure = { HEAD, SILHOUETTE, DETAIL_FRONT, DETAIL_BACK, FRONT, BACK, DEEP_FRONT, DEEP_BACK }
+const shapes = (l: Shape[]): Shape[] => l.map(([m, d, name]) => [m, warp(d), name])
+let female: Figure | undefined
+export const femaleFigure = (): Figure =>
+  (female ??= {
+    HEAD: warp(HEAD),
+    SILHOUETTE: warp(SILHOUETTE),
+    DETAIL_FRONT: DETAIL_FRONT.map(warp),
+    DETAIL_BACK: DETAIL_BACK.map(warp),
+    FRONT: shapes(FRONT),
+    BACK: shapes(BACK),
+    DEEP_FRONT: shapes(DEEP_FRONT),
+    DEEP_BACK: shapes(DEEP_BACK),
+  })
+
+/** Which figure and drawing style the app shows; set from the settings on every render. */
+export type FigureStyle = 'classic' | 'shaded'
+let current: { fig: Figure; style: FigureStyle; female: boolean } = { fig: MALE, style: 'classic', female: false }
+export const setFigure = (style: FigureStyle, isFemale: boolean) => {
+  current = { fig: isFemale ? femaleFigure() : MALE, style, female: isFemale }
+}
+export const figure = () => current
