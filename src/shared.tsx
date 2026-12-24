@@ -58,7 +58,7 @@ const nextTag = (s: AnySet): Partial<AnySet> =>
  */
 const SWIPE = 92
 /** A row that slides left under the finger to uncover an action button on its right. */
-function SwipeRow({ open, onOpen, action, children }: { open: boolean; onOpen: (open: boolean) => void; action: ReactNode; children: ReactNode }) {
+export function SwipeRow({ open, onOpen, action, children }: { open: boolean; onOpen: (open: boolean) => void; action: ReactNode; children: ReactNode }) {
   const start = useRef<{ x: number; y: number; base: number; side: boolean | null } | null>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const x = drag ?? (open ? -SWIPE : 0)

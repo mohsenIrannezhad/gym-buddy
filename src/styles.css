@@ -2089,3 +2089,6 @@ svg.shaded .body-base {
 .minimap svg.shaded .body-line {
   display: none;
 }
+.card.list .st-swipe .row.supp {
+  border-top: 0;
+}

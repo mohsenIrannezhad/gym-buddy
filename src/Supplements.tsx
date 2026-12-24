@@ -3,7 +3,7 @@ import { DotGrid } from './Chart'
 import { carrierNutrition, describe, EFFECTS, FORMS, hasTag, HowEditor, relate, type How } from './intake'
 import { BRANDS, brandSite, CERTS, loadProduct, mentionedCerts, search, type Hit, type Product } from './products'
 import { Shell } from './Settings'
-import { NumInput } from './shared'
+import { NumInput, SwipeRow } from './shared'
 import { uid, useStore, type Dose, type State, type Supplement } from './store'
 import { fromU, toU, unitName } from './units'
 
@@ -18,6 +18,7 @@ const GENERIC: Omit<Supplement, 'id'>[] = [
   { kind: 'vitd', name: 'Vitamin D3', amount: 1000, unit: 'IU', when: 'daily' },
   { kind: 'omega3', name: 'Omega-3 (EPA + DHA)', amount: 1, unit: 'g', when: 'daily' },
   { kind: 'magnesium', name: 'Magnesium', amount: 300, unit: 'mg', when: 'bed' },
+  { kind: 'bcomplex', name: 'Vitamin B complex', amount: 1, unit: 'tablet', when: 'daily' },
   { kind: 'betaalanine', name: 'Beta-alanine', amount: 3.2, unit: 'g', when: 'daily' },
   { kind: 'citrulline', name: 'Citrulline', amount: 6, unit: 'g', when: 'pre' },
 ]
@@ -33,6 +34,7 @@ const kindOf = (name: string): [string, Supplement['when']] | undefined =>
       [/vitamin\s?d|\bd3\b/i, 'vitd', 'daily'],
       [/omega|fish oil/i, 'omega3', 'daily'],
       [/magnesium/i, 'magnesium', 'bed'],
+      [/b[\s-]?(complex|komplex)|vitamin\s?b\b/i, 'bcomplex', 'daily'],
     ] as [RegExp, string, Supplement['when']][]
   )
     .filter(([re]) => re.test(name))
@@ -336,21 +338,27 @@ export function AddSupplementSheet() {
   return (
     <Shell title="Add supplement">
       <h3 className="section">Find a product</h3>
-      <div className="chips wrap">
-        {BRANDS.map(([b]) => (
-          <button
-            key={b}
-            className={brand === b ? 'chip on' : 'chip'}
-            onClick={() => {
-              const next = brand === b ? '' : b
-              setBrand(next)
-              if (next) void run('Searching…', async () => setHits(await search(source, `${next} ${q}`.trim())))
-            }}
-          >
-            {b === 'Optimum Nutrition' ? 'Optimum Nutrition (ON)' : b}
-          </button>
-        ))}
-      </div>
+      <label className="crow">
+        <span className="grow">Brand</span>
+        <select
+          className="wide"
+          value={brand}
+          onChange={(e) => {
+            const next = e.target.value
+            setBrand(next)
+            if (next) void run('Searching…', async () => setHits(await search(source, `${next} ${q}`.trim())))
+          }}
+        >
+          <option value="">Any brand</option>
+          {[...BRANDS]
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map(([b]) => (
+              <option key={b} value={b}>
+                {b === 'Optimum Nutrition' ? 'Optimum Nutrition (ON)' : b}
+              </option>
+            ))}
+        </select>
+      </label>
       <div className="row gap">
         <input className="search grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && find()} placeholder={brand ? `Product from ${brand}, or a barcode` : 'Brand and product, or a barcode'} />
         <button className="pill big" onClick={() => find()} disabled={!!busy || !`${brand}${q}`.trim()}>
@@ -380,6 +388,19 @@ export function AddSupplementSheet() {
       {busy && <p className="muted">{busy}</p>}
       {error && <p className="warn-text">{error}</p>}
       {hits && !busy && hits.length === 0 && <p className="muted">Nothing found. Try fewer words, the other database, or the barcode from the pack.</p>}
+      {hits && !busy && `${brand}${q}`.trim() && !/^\d{8,14}$/.test(q.trim()) && (
+        <button
+          className="secondary"
+          onClick={() => {
+            const name = q.trim() || brand
+            const k = kindOf(name)
+            const id = add({ name, brand: brand || undefined, kind: k?.[0], when: k?.[1] ?? 'daily', amount: 1, unit: 'serving' })
+            open({ k: 'supp', id })
+          }}
+        >
+          Not in the list? Add “{[brand, q.trim()].filter(Boolean).join(' ')}” by hand
+        </button>
+      )}
       {hits && hits.length > 0 && (
         <div className="card list flat">
           {hits.map((h) => (
@@ -868,6 +889,7 @@ export function SupplementsTab() {
   const trainedToday = state.sessions.some((s) => dayKey(s.start) === today) || !!state.active
   const week = Array.from({ length: 7 }, (_, i) => dayKey(Date.now() - (6 - i) * 864e5))
   const totals = dayTotals(state, today)
+  const [swiped, setSwiped] = useState<string | null>(null)
   const logDefault = (s: Supplement) => set((st) => ({ ...st, doses: [...st.doses, { id: uid(), suppId: s.id, t: Date.now(), amount: s.amount, how: s.how }] }))
 
   return (
@@ -889,7 +911,26 @@ export function SupplementsTab() {
             const days = new Set(mine.map((d) => dayKey(d.t)))
             const skip = (s.when === 'pre' || s.when === 'post') && !trainedToday
             return (
-              <div className="row supp" key={s.id}>
+              <SwipeRow
+                key={s.id}
+                open={swiped === s.id}
+                onOpen={(o) => setSwiped(o ? s.id : null)}
+                action={
+                  <button
+                    className="st-remove"
+                    tabIndex={swiped === s.id ? 0 : -1}
+                    onClick={() => {
+                      setSwiped(null)
+                      if (confirm(`Remove ${s.name}? Its ${mine.length} logged dose${mine.length === 1 ? '' : 's'} will be removed too.`))
+                        set((st) => ({ ...st, supplements: st.supplements.filter((x) => x.id !== s.id), doses: st.doses.filter((d) => d.suppId !== s.id) }))
+                    }}
+                    aria-label={`Remove ${s.name}`}
+                  >
+                    Remove
+                  </button>
+                }
+              >
+              <div className="row supp">
                 <button
                   className={'check' + (now.length ? ' on' : '')}
                   onClick={() => (now.length ? open({ k: 'supp', id: s.id }) : logDefault(s))}
@@ -917,6 +958,7 @@ export function SupplementsTab() {
                   ))}
                 </span>
               </div>
+              </SwipeRow>
             )
           })}
         </div>
@@ -924,7 +966,7 @@ export function SupplementsTab() {
       {state.supplements.length > 0 && (
         <p className="muted small">
           Tap the tick to log the default amount now. Tap the name to change the amount, log another day or time, see the label, or correct an entry. The dots are the last
-          seven days, today on the right.
+          seven days, today on the right. Swipe a row to the left to remove that supplement.
         </p>
       )}
       {(totals.protein >= 1 || totals.caffeine >= 1) && (
@@ -937,12 +979,14 @@ export function SupplementsTab() {
       </button>
 
       <h2 className="rule">Recommendations</h2>
-      <div className="row gap fields bodyweight">
-        <label>
-          <NumInput decimal value={Math.round(toU(state.bodyKg) * 10) / 10} onChange={(n) => set((s) => ({ ...s, bodyKg: fromU(Math.max(0, n)) }))} />
-          body weight, {unitName()}
-        </label>
-      </div>
+      <label className="crow">
+        <span className="grow">
+          Body weight
+          <span className="muted small block">{state.bodyKg ? 'From your personal details; changing it here changes it there too.' : 'Not set yet. Add it here or in Settings; the amounts below then fit you.'}</span>
+        </span>
+        <NumInput decimal value={Math.round(toU(state.bodyKg) * 10) / 10} onChange={(n) => set((s) => ({ ...s, bodyKg: fromU(Math.max(0, n)) }))} />
+        <span className="cunit">{unitName()}</span>
+      </label>
       {advise(state).map((a) => (
         <div className={'card rec ' + a.level} key={a.title}>
           <h3>{a.title}</h3>
