@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
 import { MovePreview, MoveThumb } from './Move'
+import { HowTo } from './HowTo'
 import { Chart } from './ChartPanel'
 import { roleFill, ROLE_COLOR, ROLE_LABEL } from './analysis'
 import { allExercises, exercise, groupOf, type Exercise } from './data/exercises'
@@ -29,7 +30,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 
 const names = (ms: MuscleId[]) => (ms.length ? ms.map((m) => MUSCLES[m].name).join(', ') : '—')
 
-export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: string; index: number }; first?: 'history' | 'muscles' }) {
+export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: string; index: number }; first?: 'history' | 'muscles' | 'howto' }) {
   const { state, set, edit, open } = useStore()
   const e = exercise(id)
   const [picked, setPicked] = useState<MuscleId | null>(null)
@@ -58,19 +59,10 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
     open({ k: 'exercise', id, at: { dayId: at!.dayId, index: to } })
   }
 
-  return (
-    <Shell title={e.name}>
-      {first === 'history' && (
-        <>
-          <Chart id={id} />
-        </>
-      )}
-      {first !== 'muscles' && (
-        <>
-          <MovePreview id={id} name={e.name} />
-          <h3 className="section">Muscles</h3>
-        </>
-      )}
+  const parts = {
+    move: <MovePreview id={id} name={e.name} />,
+    muscles: (
+      <>
       <BodyMap fill={roleFill(e)} picked={picked} onPick={pick} />
       <Legend />
       <div className="roles">
@@ -94,7 +86,7 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
         <div className="card flat">
           <h3>{MUSCLES[picked].name}</h3>
           <p className="muted small">
-            {MUSCLES[picked].group} · {roleOf(e, picked) ? `${ROLE_LABEL[roleOf(e, picked)!].toLowerCase()} in this exercise` : 'not used in this exercise'}. Outlined in white on the figure.
+            {MUSCLES[picked].group} · {roleOf(e, picked) ? `${ROLE_LABEL[roleOf(e, picked)!].toLowerCase()} in this exercise` : 'not used in this exercise'}. Outlined on the figure.
           </p>
           {(() => {
             const others = [...new Set(state.program.flatMap((d) => d.items.map((x) => x.exerciseId)))].filter((x) => x !== id && roleOf(exercise(x), picked))
@@ -115,12 +107,22 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
           })()}
         </div>
       )}
-      {first === 'muscles' && (
-        <>
-          <h3 className="section">Movement</h3>
-          <MovePreview id={id} name={e.name} />
-        </>
-      )}
+      </>
+    ),
+    howto: <HowTo id={id} name={e.name} />,
+  }
+  const TITLE = { move: 'Movement', muscles: 'Muscles', howto: 'How to do it' }
+  const order: (keyof typeof parts)[] = first === 'muscles' ? ['muscles', 'move', 'howto'] : first === 'howto' ? ['howto', 'move', 'muscles'] : ['move', 'muscles', 'howto']
+
+  return (
+    <Shell title={e.name}>
+      {first === 'history' && <Chart id={id} />}
+      {order.map((k, n) => (
+        <Fragment key={k}>
+          {(n > 0 || first === 'history') && <h3 className="section">{TITLE[k]}</h3>}
+          {parts[k]}
+        </Fragment>
+      ))}
       {e.note && <p className="muted">{e.note}</p>}
       <button
         className="pill"

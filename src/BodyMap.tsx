@@ -11,6 +11,14 @@ type View = Props & { fig: Figure; shapes: Shape[]; detail?: string[]; relief?: 
 
 const MIRROR = 'translate(200 0) scale(-1 1)'
 
+/** Direction the fibres of each muscle run in, in degrees from vertical, for the anatomy style. */
+const FIBRE: Record<MuscleId, number> = {
+  traps_upper: 50, mid_back: -60, lats: 55, erectors: 0, rotator_cuff: 80, front_delt: 20, side_delt: 0, rear_delt: -20,
+  chest_upper: 70, chest_lower: 100, biceps: 0, triceps: 0, forearms: 5, abs: 0, obliques: 35, glutes: 55, abductors: 20,
+  quads: 5, hamstrings: 0, adductors: -20, calves: 0,
+}
+const ANGLES = [...new Set(Object.values(FIBRE))]
+
 /** The body itself: silhouette and the non-muscle detail on it. */
 function Base({ fig, detail = [] }: View) {
   return (
@@ -26,7 +34,7 @@ function Base({ fig, detail = [] }: View) {
   )
 }
 
-function Muscles({ shapes, fill, picked, onPick }: View) {
+function Muscles({ shapes, fill, picked, onPick, relief }: View) {
   return (
     <g clipPath="url(#gb-body)">
       {shapes.map(([m, d, name]) => (
@@ -40,6 +48,9 @@ function Muscles({ shapes, fill, picked, onPick }: View) {
           <title>{name}</title>
         </path>
       ))}
+      {/* Anatomy style: a rounded belly and fibre lines over each muscle. */}
+      {relief && shapes.map(([, d]) => <path key={'v' + d} d={d} className="muscle-over" fill="url(#gb-vol)" />)}
+      {relief && shapes.map(([m, d]) => <path key={'f' + d} d={d} className="muscle-over" fill={`url(#gb-f${FIBRE[m]})`} />)}
     </g>
   )
 }
@@ -52,9 +63,20 @@ function Body(props: View) {
           <path d={fig.SILHOUETTE} />
         </clipPath>
         <linearGradient id="gb-skin" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#687180" />
-          <stop offset="1" stopColor="#434a57" />
+          <stop offset="0" stopColor="#d3d7dd" />
+          <stop offset="1" stopColor="#b9bfc8" />
         </linearGradient>
+        <radialGradient id="gb-vol" cx="0.45" cy="0.4" r="0.75">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.42" />
+          <stop offset="0.55" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.3" />
+        </radialGradient>
+        {props.relief &&
+          ANGLES.map((a) => (
+            <pattern key={a} id={`gb-f${a}`} width="2.1" height="8" patternUnits="userSpaceOnUse" patternTransform={`rotate(${a})`}>
+              <line x1="1" y1="0" x2="1" y2="8" stroke="#000" strokeOpacity="0.2" strokeWidth="0.45" />
+            </pattern>
+          ))}
         {props.relief && (
           // Light from the upper left over a height map made from the muscle shapes: the dark
           // lines between muscles become grooves and each muscle gets a rounded surface.
@@ -63,15 +85,22 @@ function Body(props: View) {
             <feComponentTransfer>
               <feFuncA type="linear" slope="10" intercept="-1.5" />
             </feComponentTransfer>
-            <feGaussianBlur stdDeviation="2.1" result="bump" />
+            <feGaussianBlur stdDeviation="1.7" result="bump" />
             <feDiffuseLighting in="bump" surfaceScale="2.6" diffuseConstant="1.1" lightingColor="#ffffff" result="light">
               <feDistantLight azimuth="240" elevation="56" />
             </feDiffuseLighting>
-            <feComposite in="SourceGraphic" in2="light" operator="arithmetic" k1="0.72" k2="0.42" k3="0" k4="0" result="lit" />
+            <feComposite in="SourceGraphic" in2="light" operator="arithmetic" k1="0.6" k2="0.5" k3="0" k4="0" result="lit" />
             <feComposite in="lit" in2="SourceGraphic" operator="in" />
           </filter>
         )}
       </defs>
+      {/* Outline of the whole body, drawn under both halves so no line runs down the middle. */}
+      {[undefined, MIRROR].map((t) => (
+        <g key={t ?? 'r'} transform={t} className="body-line">
+          <path d={fig.HEAD} />
+          <path d={fig.SILHOUETTE} />
+        </g>
+      ))}
       <Base {...props} />
       <g transform={MIRROR}>
         <Base {...props} />
@@ -124,7 +153,7 @@ export function BodyMap(props: Props) {
         ['Back', fig.BACK, fig.DETAIL_BACK],
       ]
   return (
-    <div className="bodywrap">
+    <div className={'bodywrap ' + style}>
       <div className="segment layer" role="group" aria-label="Muscle layer">
         <button className={deep ? '' : 'on'} onClick={() => setDeep(false)}>
           Surface

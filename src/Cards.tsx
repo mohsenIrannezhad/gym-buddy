@@ -22,7 +22,7 @@ export function ExerciseCard<S extends AnySet>(p: {
   onSets: (fn: (sets: S[]) => S[]) => void
   onNote: (text: string) => void
   onTick?: (j: number, done: boolean) => void
-  onOpen: (first?: 'history' | 'muscles') => void
+  onOpen: (first?: 'history' | 'muscles' | 'howto') => void
   blank: (last: S) => S
 }) {
   const e = exercise(p.exerciseId)
@@ -42,6 +42,9 @@ export function ExerciseCard<S extends AnySet>(p: {
         </button>
         <button className="pill" onClick={() => p.onOpen('muscles')}>
           Muscles
+        </button>
+        <button className="pill" onClick={() => p.onOpen('howto')}>
+          How to
         </button>
         <span className="grow muted small right">{p.info}</span>
       </div>

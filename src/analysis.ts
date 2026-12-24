@@ -1,3 +1,4 @@
+import { figure } from './data/bodyShapes'
 import { exercise } from './data/exercises'
 import { MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
 import type { Day, ProgramItem } from './data/program'
@@ -45,7 +46,8 @@ const heat = (l: Load) => eff(l) + 0.15 * l.i
 
 export function heatFill(t: Tally): (m: MuscleId) => string | undefined {
   const max = Math.max(1, ...MUSCLE_IDS.map((m) => heat(t[m])))
-  const lo = [92, 84, 96]
+  // Least-trained colour: close to the idle muscle colour of the figure style in use.
+  const lo = figure().style === 'shaded' ? [238, 206, 200] : [92, 84, 96]
   const hi = [255, 64, 70]
   return (m) => {
     const v = heat(t[m])

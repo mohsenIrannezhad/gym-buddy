@@ -1884,3 +1884,208 @@ svg.mv {
 .st-tag.side {
   color: #7cc4ff;
 }
+
+/* ---- movement pictures on a light panel ---- */
+.movethumb {
+  background: #f3f4f6;
+  border-color: #f3f4f6;
+  padding: 2px;
+  overflow: hidden;
+}
+.movethumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.mv-line {
+  fill: #20242b;
+  stroke: #20242b;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.mv-skin {
+  fill: #e4e7ec;
+}
+.mv-far .mv-skin {
+  fill: #bfc5ce;
+}
+.mv-skin.p {
+  fill: #e5484d;
+}
+.mv-skin.s {
+  fill: #f4a261;
+}
+.mv-far .mv-skin.p {
+  fill: #b83a3e;
+}
+.mv-far .mv-skin.s {
+  fill: #c98650;
+}
+.mv-ghost {
+  opacity: 0.22;
+}
+.mv-kit {
+  stroke: #8b93a1;
+}
+.mv-kit-line {
+  stroke: #20242b;
+}
+.mv-pad {
+  fill: #3a404a;
+}
+.mv-ground {
+  stroke: #c3c8d0;
+  stroke-width: 1.2;
+}
+.mv-cable {
+  stroke: #4b525d;
+  stroke-width: 0.9;
+}
+.mv-load {
+  stroke: #15181d;
+}
+.mv-load-fill {
+  fill: #15181d;
+}
+.mv-plate-ring {
+  fill: none;
+  stroke: #4b525d;
+  stroke-width: 0.8;
+}
+.mv-hub {
+  fill: #9aa2af;
+}
+.moveart {
+  margin: 0;
+}
+.moveart .pair,
+.moveart .stage {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 18px;
+  background: #f3f4f6;
+  justify-content: center;
+}
+.moveart .pair span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.moveart .pair img {
+  width: 100%;
+  height: 170px;
+  object-fit: contain;
+}
+.moveart .pair small {
+  color: #5b6370;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.moveart .stage svg.mv {
+  width: min(100%, 260px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.moveart figcaption {
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+  margin-top: 5px;
+}
+.moveart figcaption a {
+  color: inherit;
+}
+.moveart .key {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin: 0 2px 0 6px;
+}
+.moveart .key.p {
+  background: #e5484d;
+}
+.moveart .key.s {
+  background: #f4a261;
+}
+.howto ol,
+.howto ul {
+  padding-left: 20px;
+  margin: 6px 0 12px;
+}
+.howto li {
+  margin: 6px 0;
+  line-height: 1.4;
+}
+.howto h4 {
+  margin: 10px 0 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.wraprow {
+  flex-wrap: wrap;
+}
+a.pill {
+  text-decoration: none;
+  color: var(--text);
+}
+
+/* ---- anatomy body figure: light, outlined, with muscle bellies and fibres ---- */
+.bodywrap.shaded .bodymap {
+  background: #f3f4f6;
+  border-radius: 18px;
+  padding: 10px 6px 6px;
+}
+.bodywrap.shaded figcaption {
+  color: #5b6370;
+}
+svg.shaded .body-base {
+  fill: url(#gb-skin);
+  stroke: #2a2e36;
+  stroke-width: 0.9;
+  paint-order: stroke;
+}
+svg.shaded .body-detail {
+  fill: #c2c7cf;
+}
+svg.shaded .muscle {
+  fill: #e3e6ea;
+  stroke: #1c1f25;
+  stroke-width: 0.75;
+}
+svg.shaded .muscle.picked {
+  stroke: #0b0d10;
+  stroke-width: 2.2;
+}
+.muscle-over {
+  pointer-events: none;
+  stroke: none;
+}
+.minimap svg.shaded .body-base {
+  stroke-width: 0;
+}
+.body-line {
+  display: none;
+}
+svg.shaded .body-line {
+  display: inline;
+  fill: #2a2e36;
+  stroke: #2a2e36;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+svg.shaded .body-base {
+  stroke: none;
+}
+.minimap svg.shaded .body-line {
+  display: none;
+}

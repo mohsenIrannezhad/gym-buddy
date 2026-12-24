@@ -264,7 +264,7 @@ export function records(s: Session, all: Session[]) {
 }
 
 export type Sheet =
-  | { k: 'exercise'; id: string; at?: { dayId: string; index: number }; first?: 'history' | 'muscles' }
+  | { k: 'exercise'; id: string; at?: { dayId: string; index: number }; first?: 'history' | 'muscles' | 'howto' }
   | { k: 'picker'; title: string; onPick: (id: string) => void }
   | { k: 'custom'; onDone: (id: string) => void }
   | { k: 'settings' }

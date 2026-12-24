@@ -106,14 +106,14 @@ export function SettingsSheet() {
         <div className="segment small">
           {(['shaded', 'classic'] as const).map((f) => (
             <button key={f} className={state.figure === f ? 'on' : ''} onClick={() => set((s) => ({ ...s, figure: f }))}>
-              {f === 'shaded' ? 'Shaded' : 'Classic'}
+              {f === 'shaded' ? 'Anatomy' : 'Classic'}
             </button>
           ))}
         </div>
       </div>
       <BodyMap fill={() => undefined} />
       <p className="muted small">
-        Shaded draws the muscles with light and depth; Classic is the flat figure. The figure is drawn in female proportions when Sex is
+        Anatomy draws a light figure with rounded muscles and their fibre direction; Classic is the flat dark figure. The figure is drawn in female proportions when Sex is
         set to Female, otherwise in male proportions.
       </p>
       <h3 className="section">Units and timer</h3>
@@ -207,7 +207,7 @@ export function SettingsSheet() {
       <button
         className="secondary"
         onClick={() =>
-          confirm('Put all settings back to their defaults (kg, metres, shaded figure, 90 s rest, prefill from the same workout, progression off)? Your workouts, log, food and supplements are kept.') &&
+          confirm('Put all settings back to their defaults (kg, metres, anatomy figure, 90 s rest, prefill from the same workout, progression off)? Your workouts, log, food and supplements are kept.') &&
           set((s) => ({ ...s, unit: 'kg', dist: 'm', figure: 'shaded', restSec: 90, prefill: 'same', progression: { model: 'none', min: 8, max: 12, inc: 2.5 } }))
         }
       >
