@@ -347,7 +347,7 @@ export function AddSupplementSheet() {
               if (next) void run('Searching…', async () => setHits(await search(source, `${next} ${q}`.trim())))
             }}
           >
-            {b}
+            {b === 'Optimum Nutrition' ? 'Optimum Nutrition (ON)' : b}
           </button>
         ))}
       </div>

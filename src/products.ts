@@ -48,6 +48,7 @@ export interface Hit {
 export const BRANDS: [name: string, site: string][] = [
   ['Myprotein', 'https://www.myprotein.com'],
   ['Optimum Nutrition', 'https://www.optimumnutrition.com'],
+  ['Body Science', 'https://www.bodyscience.se'],
   ['Bulk', 'https://www.bulk.com'],
   ['ESN', 'https://www.esn.com'],
   ['Dymatize', 'https://www.dymatize.com'],
