@@ -6,6 +6,8 @@ import { AddFoodSheet, FoodEditSheet, FoodEntrySheet, FoodsSheet, FoodTab, Recip
 import { CustomSheet, ExerciseSheet, PickerSheet } from './Sheets'
 import { setUnit } from './units'
 import { setFigure } from './data/bodyShapes'
+import { EXERCISES } from './data/exercises'
+import { MoveThumb } from './Move'
 import { AddSupplementSheet, SupplementSheet, SupplementsTab } from './Supplements'
 import { LogTab, MusclesTab } from './Tabs'
 import { WorkoutsTab } from './Workout'
@@ -32,6 +34,8 @@ export function App() {
   }, [tab])
 
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  // Every movement drawing on one page, for checking them: open the app with #moves.
+  const [gallery] = useState(() => location.hash === '#moves')
   // While a sheet is open the page behind it must not scroll. Pinning the body is the only
   // way that also holds on iOS; the scroll position is put back when the sheet closes.
   const sheetOpen = sheet !== null
@@ -73,6 +77,18 @@ export function App() {
     restEnd,
     setRestEnd,
   }
+
+  if (gallery)
+    return (
+      <div className="gallery">
+        {Object.entries(EXERCISES).map(([id, e]) => (
+          <figure key={id}>
+            <MoveThumb id={id} name={e.name} />
+            <figcaption>{e.name}</figcaption>
+          </figure>
+        ))}
+      </div>
+    )
 
   return (
     <Ctx.Provider value={store}>

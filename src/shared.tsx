@@ -12,8 +12,8 @@ export const fmtDate = (t: number) =>
   new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 export const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 export const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
-export const setText = (s: { reps: number; kg: number; warm?: boolean }) =>
-  `${s.warm ? 'w' : ''}${num(toU(s.kg))}×${s.reps}`
+export const setText = (s: { reps: number; kg: number; warm?: boolean; side?: 'single' }) =>
+  `${s.warm ? 'w' : ''}${num(toU(s.kg))}×${s.reps}${s.side ? ' each side' : ''}`
 
 /** Number field that can be emptied while typing; reports 0 for an empty field. */
 export function NumInput({ value, onChange, decimal }: { value: number; onChange: (n: number) => void; decimal?: boolean }) {
@@ -44,6 +44,7 @@ export interface AnySet {
   kg: number
   warm?: boolean
   tag?: 'drop' | 'fail'
+  side?: 'single'
   done?: boolean
 }
 const tagLabel = (s: AnySet) => (s.warm ? 'warm-up' : s.tag === 'drop' ? 'drop set' : s.tag === 'fail' ? 'to failure' : '')
@@ -107,6 +108,7 @@ export function SetTable(p: {
           <span>set</span>
           <span>{unitName()}</span>
           <span>reps</span>
+          <span>side</span>
           <span>tag</span>
           <span>{p.onTick ? '✓' : ''}</span>
         </div>
@@ -135,6 +137,13 @@ export function SetTable(p: {
               <span className="st-no">{s.warm ? 'W' : j + 1}</span>
               <NumInput decimal value={toU(s.kg)} onChange={(n) => p.onChange(j, { kg: fromU(n) })} />
               <NumInput value={s.reps} onChange={(n) => p.onChange(j, { reps: n })} />
+              <button
+                className={s.side ? 'st-tag set side' : 'st-tag'}
+                onClick={() => p.onChange(j, { side: s.side ? undefined : 'single' })}
+                aria-label={`Set ${j + 1}: ${s.side ? 'one side at a time' : 'both sides together'}`}
+              >
+                {s.side ? 'single' : 'both'}
+              </button>
               <button className={tagLabel(s) ? 'st-tag set' : 'st-tag'} onClick={() => p.onChange(j, nextTag(s))}>
                 {tagLabel(s) || 'tag'}
               </button>

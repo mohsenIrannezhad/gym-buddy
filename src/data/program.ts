@@ -6,6 +6,8 @@ export interface SetPlan {
   /** Warm-up sets are logged but do not count towards muscle volume. */
   warm?: boolean
   tag?: 'drop' | 'fail'
+  /** Done with one arm, leg or side at a time; weight and reps are then per side. */
+  side?: 'single'
 }
 export interface ProgramItem {
   exerciseId: string

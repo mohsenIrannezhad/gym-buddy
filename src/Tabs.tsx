@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BarChart, DotGrid } from './Chart'
 import { dayWork, eff, recommend, roleFill, tally, type Work } from './analysis'
 import { MiniMap } from './BodyMap'
+import { hasMove, MoveThumb } from './Move'
 import { exercise, groupOf } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS } from './data/muscles'
 import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared'
@@ -119,7 +120,7 @@ const AI_QUESTIONS: [string, string][] = [
 function aiPrompt(state: State, question: string): string {
   const since = Date.now() - 90 * DAY_MS
   const recent = state.sessions.filter((s) => s.start >= since)
-  const sets = (xs: { reps: number; kg: number; warm?: boolean }[]) => xs.map((x) => `${x.warm ? 'w' : ''}${num(toU(x.kg))}x${x.reps}`).join(' ')
+  const sets = (xs: { reps: number; kg: number; warm?: boolean; side?: 'single' }[]) => xs.map((x) => `${x.warm ? 'w' : ''}${num(toU(x.kg))}x${x.reps}${x.side ? '/side' : ''}`).join(' ')
   const t = tally(recent.flatMap(sessionWork))
   const lines = [
     question,
@@ -313,7 +314,7 @@ export function LogTab() {
           <div className="card list">
             {top.slice(0, more ? 30 : 5).map(([id, n]) => (
               <button className="row link" key={id} onClick={() => openSheet({ k: 'exercise', id, first: 'history' })}>
-                <MiniMap fill={roleFill(exercise(id))} />
+                {hasMove(id, exercise(id).name) ? <MoveThumb id={id} name={exercise(id).name} /> : <MiniMap fill={roleFill(exercise(id))} />}
                 <span className="grow">{exercise(id).name}</span>
                 <span className="muted">{n} ›</span>
               </button>

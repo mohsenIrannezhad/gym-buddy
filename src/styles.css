@@ -1776,3 +1776,111 @@ label.crow > select.wide {
 .cardio .fold summary {
   cursor: pointer;
 }
+
+/* ---- movement previews ---- */
+svg.mv {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mv line {
+  stroke-linecap: round;
+  fill: none;
+}
+.mv-near line {
+  stroke: #d5dae2;
+}
+.mv-far line {
+  stroke: #808998;
+}
+.mv-head {
+  fill: #d5dae2;
+}
+.mv-ghost {
+  opacity: 0.26;
+}
+.mv-kit {
+  stroke: #56606f;
+}
+.mv-kit-fill {
+  fill: #56606f;
+}
+.mv-ground {
+  stroke: #343b47;
+  stroke-width: 1.2;
+}
+.mv-cable {
+  stroke: #98a1b0;
+  stroke-width: 1;
+}
+.mv-load {
+  stroke: var(--accent);
+}
+.mv-load-fill {
+  fill: var(--accent);
+}
+.mv-plate {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+.movethumb {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.card.list .movethumb,
+.picker-list .movethumb {
+  width: 48px;
+  height: 48px;
+}
+.movepreview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.movepreview svg.mv {
+  width: min(100%, 250px);
+  height: auto;
+  aspect-ratio: 1;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 6px;
+}
+.gallery figure {
+  margin: 0;
+  font-size: 9px;
+  color: var(--muted);
+  text-align: center;
+}
+.gallery .movethumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* ---- set table with a side column ---- */
+.st-row {
+  grid-template-columns: 34px 1fr 1fr 54px 1.05fr 44px;
+}
+.st-tag {
+  font-size: 13px;
+  padding: 0;
+}
+.st-tag.side {
+  color: #7cc4ff;
+}

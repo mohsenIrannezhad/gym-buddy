@@ -14,6 +14,8 @@ export interface SessionSet {
   done: boolean
   warm?: boolean
   tag?: 'drop' | 'fail'
+  /** Done with one arm, leg or side at a time; weight and reps are then per side. */
+  side?: 'single'
 }
 export interface SessionItem {
   exerciseId: string
@@ -198,7 +200,7 @@ export function startSession(day: Day, st: Pick<State, 'sessions' | 'prefill' | 
           else if (model === 'double' && reps >= max) (kg += inc), (reps = min), heavier++
           else if (model === 'double') reps++, longer++
         }
-        return { reps, kg, warm: s.warm, tag: s.tag, done: false }
+        return { reps, kg, warm: s.warm, tag: s.tag, side: s.side, done: false }
       })
       const parts = [
         heavier && `+${Math.round(toU(inc) * 10) / 10} ${unitName()} on ${heavier} set${heavier > 1 ? 's' : ''}`,
@@ -262,7 +264,7 @@ export function records(s: Session, all: Session[]) {
 }
 
 export type Sheet =
-  | { k: 'exercise'; id: string; at?: { dayId: string; index: number }; first?: 'history' }
+  | { k: 'exercise'; id: string; at?: { dayId: string; index: number }; first?: 'history' | 'muscles' }
   | { k: 'picker'; title: string; onPick: (id: string) => void }
   | { k: 'custom'; onDone: (id: string) => void }
   | { k: 'settings' }

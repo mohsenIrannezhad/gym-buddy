@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
+import { MovePreview, MoveThumb } from './Move'
 import { Chart } from './ChartPanel'
 import { roleFill, ROLE_COLOR, ROLE_LABEL } from './analysis'
 import { allExercises, exercise, groupOf, type Exercise } from './data/exercises'
@@ -28,7 +29,7 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 
 const names = (ms: MuscleId[]) => (ms.length ? ms.map((m) => MUSCLES[m].name).join(', ') : '—')
 
-export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: string; index: number }; first?: 'history' }) {
+export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: string; index: number }; first?: 'history' | 'muscles' }) {
   const { state, set, edit, open } = useStore()
   const e = exercise(id)
   const [picked, setPicked] = useState<MuscleId | null>(null)
@@ -62,6 +63,11 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
       {first === 'history' && (
         <>
           <Chart id={id} />
+        </>
+      )}
+      {first !== 'muscles' && (
+        <>
+          <MovePreview id={id} name={e.name} />
           <h3 className="section">Muscles</h3>
         </>
       )}
@@ -108,6 +114,12 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
             )
           })()}
         </div>
+      )}
+      {first === 'muscles' && (
+        <>
+          <h3 className="section">Movement</h3>
+          <MovePreview id={id} name={e.name} />
+        </>
       )}
       {e.note && <p className="muted">{e.note}</p>}
       <button
@@ -191,6 +203,7 @@ export function PickerSheet({ title, onPick }: { title: string; onPick: (id: str
       <div className="picker-list">
         {list.map(([id, e]) => (
           <button className="row link" key={id} onClick={() => pick(id)}>
+            <MoveThumb id={id} name={e.name} />
             <span className="grow">
               {e.name}
               <span className="muted small block">{names(e.primary)}</span>

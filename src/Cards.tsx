@@ -1,4 +1,5 @@
 import { MiniMap } from './BodyMap'
+import { hasMove, MoveThumb } from './Move'
 import { roleFill } from './analysis'
 import { exercise } from './data/exercises'
 import type { Cardio } from './data/program'
@@ -21,14 +22,14 @@ export function ExerciseCard<S extends AnySet>(p: {
   onSets: (fn: (sets: S[]) => S[]) => void
   onNote: (text: string) => void
   onTick?: (j: number, done: boolean) => void
-  onOpen: (first?: 'history') => void
+  onOpen: (first?: 'history' | 'muscles') => void
   blank: (last: S) => S
 }) {
   const e = exercise(p.exerciseId)
   return (
     <section className={'xcard' + (p.status ? ' ' + p.status : '')}>
       <button className="xhead" onClick={() => p.onOpen()}>
-        <MiniMap fill={roleFill(e)} />
+        {hasMove(p.exerciseId, e.name) ? <MoveThumb id={p.exerciseId} name={e.name} /> : <MiniMap fill={roleFill(e)} />}
         <span className="grow">
           {e.name}
           {p.status === 'current' && <span className="upnext">Up next</span>}
@@ -39,7 +40,7 @@ export function ExerciseCard<S extends AnySet>(p: {
         <button className="pill" onClick={() => p.onOpen('history')}>
           History
         </button>
-        <button className="pill" onClick={() => p.onOpen()}>
+        <button className="pill" onClick={() => p.onOpen('muscles')}>
           Muscles
         </button>
         <span className="grow muted small right">{p.info}</span>
