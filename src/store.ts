@@ -1,6 +1,7 @@
 import type { How, Preset } from './intake'
 import type { Food, FoodEntry, Meal, Profile } from './nutrition'
 import type { Product } from './products'
+import type { NicEntry } from './nicotine'
 import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
 import type { Exercise } from './data/exercises'
@@ -112,6 +113,10 @@ export interface State {
   water: Record<string, number>
   weights: { t: number; kg: number }[]
   profile: Profile
+  /** Smoking and nicotine use. */
+  nicotine: NicEntry[]
+  /** Most uses a day the user wants to stay under; 0 when not set. */
+  nicLimit: number
 }
 
 const KEY = 'gym-programmer-v1'
@@ -151,6 +156,8 @@ export function normalise(s: Partial<State> | null): State {
     water: s?.water ?? {},
     weights: Array.isArray(s?.weights) ? s.weights : [],
     profile: { activity: 1.375, goal: 'maintain', ...s?.profile },
+    nicotine: Array.isArray(s?.nicotine) ? s.nicotine : [],
+    nicLimit: typeof s?.nicLimit === 'number' ? s.nicLimit : 0,
   }
 }
 
@@ -269,7 +276,8 @@ export type Sheet =
   | { k: 'custom'; onDone: (id: string) => void }
   | { k: 'settings' }
   | { k: 'suppAdd' }
-  | { k: 'foodAdd'; meal: Meal; day: string; first?: 'find' | 'scan' | 'photo' | 'new' | 'quick' }
+  | { k: 'foodAdd'; meal: Meal; day: string; first?: 'find' | 'scan' | 'photo' | 'new' | 'quick' | 'coffee' | 'drinks' | 'alcohol' }
+  | { k: 'nicotine'; day: string }
   | { k: 'foodEntry'; id: string }
   | { k: 'foodEdit'; id: string }
   | { k: 'recipe'; id?: string }

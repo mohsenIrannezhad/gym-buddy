@@ -5,6 +5,8 @@
 // NIH Dietary Supplement Label Database (labels sold in the USA). Each product keeps a link to its
 // source page and to the brand's own site so the numbers can be checked.
 
+import { offSearch } from './nutrition'
+
 export interface Fact {
   name: string
   perServing?: string
@@ -72,6 +74,26 @@ export const BRANDS: [name: string, site: string][] = [
   ['Solgar', 'https://www.solgar.com'],
   ['Tyngre', 'https://www.tyngre.se'],
   ['Star Nutrition', 'https://www.gymgrossisten.com'],
+  ['Chained Nutrition', 'https://www.gymgrossisten.com'],
+  ['Healthwell', 'https://www.svensktkosttillskott.se'],
+  ['Core', 'https://www.svensktkosttillskott.se'],
+  ['Viterna', 'https://www.mmsports.se'],
+  ['Fairing', 'https://www.fairing.se'],
+  ['Self Omninutrition', 'https://www.self.se'],
+  ['Swedish Supplements', 'https://www.swedishsupplements.com'],
+  ['Nutramino', 'https://www.nutramino.com'],
+  ['Barebells', 'https://www.barebells.com'],
+  ['Nocco', 'https://www.nocco.com'],
+  ['Great Earth', 'https://www.greatearth.se'],
+  ['Holistic', 'https://www.holistic.se'],
+  ['Helhetshälsa', 'https://www.helhetshalsa.se'],
+  ['New Nordic', 'https://www.newnordic.se'],
+  ['Möller’s', 'https://www.mollers.se'],
+  ['Friggs', 'https://www.friggs.se'],
+  ['Apoteket', 'https://www.apoteket.se'],
+  ['Apotek Hjärtat', 'https://www.apotekhjartat.se'],
+  ['Kronans Apotek', 'https://www.kronansapotek.se'],
+  ['Apolosophy', 'https://www.apotea.se'],
 ]
 export const brandSite = (brand: string) => {
   const b = brand.toLowerCase()
@@ -114,10 +136,8 @@ const inUnit = (v: unknown, unit: string) => {
 }
 
 export async function searchOff(query: string): Promise<Hit[]> {
-  const j = await get(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=20&fields=code,product_name,brands,quantity,image_front_small_url`)
-  return (j.hits ?? [])
-    .filter((h: any) => h.product_name)
-    .map((h: any): Hit => ({ source: 'off', ref: h.code, brand: [h.brands].flat().filter(Boolean).map(tidy).join(', '), name: h.product_name, detail: h.quantity, image: h.image_front_small_url }))
+  const found = await offSearch(query, 'code,product_name,brands,quantity,image_front_small_url', 20)
+  return found.map(({ hit: h, sweden }): Hit => ({ source: 'off', ref: h.code, brand: [h.brands].flat().filter(Boolean).map(tidy).join(', '), name: h.product_name, detail: [h.quantity, sweden ? 'sold in Sweden' : ''].filter(Boolean).join(' · ') || undefined, image: h.image_front_small_url }))
 }
 
 export async function loadOff(code: string): Promise<Product> {

@@ -10,6 +10,7 @@ import { EXERCISES } from './data/exercises'
 import { MoveThumb } from './Move'
 import { AddSupplementSheet, SupplementSheet, SupplementsTab } from './Supplements'
 import { LogTab, MusclesTab } from './Tabs'
+import { NicotineSheet } from './NicotineViews'
 import { WorkoutsTab } from './Workout'
 import { Ctx, load, save, type Sheet, type State, type Store } from './store'
 
@@ -130,6 +131,7 @@ export function App() {
         {sheet?.k === 'settings' && <SettingsSheet />}
         {sheet?.k === 'foodAdd' && <AddFoodSheet key={sheet.meal + sheet.day + sheet.first} meal={sheet.meal} day={sheet.day} first={sheet.first} />}
         {sheet?.k === 'foodEntry' && <FoodEntrySheet id={sheet.id} />}
+        {sheet?.k === 'nicotine' && <NicotineSheet day={sheet.day} />}
         {sheet?.k === 'foodEdit' && <FoodEditSheet id={sheet.id} />}
         {sheet?.k === 'recipe' && <RecipeSheet key={sheet.id ?? 'new'} id={sheet.id} />}
         {sheet?.k === 'foods' && <FoodsSheet />}

@@ -30,6 +30,10 @@ import {
   type Targets,
 } from './nutrition'
 import { decodeImage, readText, scanLive } from './scan'
+import { CAFFEINE_DAY, glasses, RISK_OCCASION, RISK_WEEK } from './drinks'
+import { CoffeeView, DrinkList } from './DrinkViews'
+import { NicotineCard } from './NicotineViews'
+import { ShopLinks } from './ShopLinks'
 import { sessionKcal } from './cardio'
 import { PersonalDetails, Shell } from './Settings'
 import { NumInput } from './shared'
@@ -149,6 +153,21 @@ function adviseFood(st: State, tg: Targets): Advice[] {
     out.push({ level: 'info', title: `Saturated fat is ${pct((avg.satFat ?? 0) * 9, avg.kcal)}% of your energy`, detail: 'Guidelines suggest under 10%. The main sources are butter, cheese, fatty meat, pastries and chocolate.' })
   if ((avg.salt ?? 0) > 6.5) out.push({ level: 'info', title: `Salt averages ${r1(avg.salt)} g a day`, detail: 'Guidelines suggest about 6 g or less. Ready meals, bread, cheese, cured meat and sauces carry most of it.' })
 
+  if ((avg.caffeine ?? 0) > CAFFEINE_DAY)
+    out.push({ level: 'warn', title: `Caffeine averages ${r0(avg.caffeine)} mg a day`, detail: `Up to ${CAFFEINE_DAY} mg a day, and 200 mg at once, is the amount the European food safety authority considers of no concern for healthy adults (200 mg a day in pregnancy). More than that tends to cost sleep, which costs recovery.` })
+  else if (kg && (avg.caffeine ?? 0) >= 100)
+    out.push({ level: 'info', title: `Caffeine averages ${r0(avg.caffeine)} mg a day`, detail: `Within the ${CAFFEINE_DAY} mg guide. For training, 3 to 6 mg per kg (${r0(kg * 3)} to ${r0(kg * 6)} mg for you) about an hour before is the range studied for performance; keep the last cup at least six hours before bed.` })
+  const weekG = glasses(st.diary.filter((e) => e.t > Date.now() - 7 * DAY).reduce((a, e) => a + (e.n.alcohol ?? 0), 0))
+  const heavy = days.filter((d) => glasses(d.total.alcohol) >= RISK_OCCASION).length
+  if (weekG >= RISK_WEEK)
+    out.push({ level: 'warn', title: `Alcohol: ${r1(weekG)} standard glasses in the last 7 days`, detail: `Swedish guidance (Socialstyrelsen) counts ${RISK_WEEK} or more standard glasses a week as risky use. Support is free and anonymous at Alkohollinjen, 020-84 44 48.` })
+  else if (heavy > 0)
+    out.push({ level: 'info', title: `Alcohol: ${RISK_OCCASION} or more glasses on ${heavy === 1 ? 'one day' : `${heavy} days`}`, detail: `${RISK_OCCASION} or more standard glasses on one occasion counts as risky use in Swedish guidance. For training it also means poorer sleep and slower muscle repair for a day or two.` })
+  if ((avg.alcohol ?? 0) * 7 > avg.kcal * 0.1)
+    out.push({ level: 'info', title: `Alcohol is ${pct((avg.alcohol ?? 0) * 7, avg.kcal)}% of your energy`, detail: `About ${r0((avg.alcohol ?? 0) * 7)} kcal a day comes from alcohol, which carries 7 kcal per gram and no protein. ${st.profile.goal === 'lose' ? 'It is one of the easier places to find a deficit.' : 'It takes room that food could use.'}` })
+  const drankAfter = days.filter((d) => glasses(d.total.alcohol) >= 2 && st.sessions.some((s) => dayKey(s.start) === d.day && s.items.length)).length
+  if (drankAfter >= 2) out.push({ level: 'info', title: `Alcohol on ${drankAfter} training days`, detail: 'Alcohol in the hours after a workout lowers muscle protein synthesis and sleep quality. If you drink, eating a protein-rich meal first and keeping it to a glass or two limits the effect.' })
+
   const meal = (m: Meal) => days.map((d) => sum(d.entries.filter((e) => e.meal === m).map((e) => e.n)).protein)
   const breakfasts = meal('breakfast').filter((p) => p > 0)
   if (breakfasts.length >= 3 && breakfasts.reduce((a, b) => a + b, 0) / breakfasts.length < 20)
@@ -197,11 +216,11 @@ function NutrTable({ n, per100 }: { n: Nutr; per100?: Nutr }) {
         </thead>
       )}
       <tbody>
-        {NUTR_KEYS.filter((k) => n[k] !== undefined).map((k) => (
+        {NUTR_KEYS.filter((k) => n[k] !== undefined && ((k !== 'caffeine' && k !== 'alcohol') || n[k]! > 0)).map((k) => (
           <tr key={k} className={k === 'sugar' || k === 'satFat' ? 'sub' : ''}>
             <td>{NUTR_LABEL[k]}</td>
             <td>
-              {k === 'kcal' ? r0(n[k]) : r1(n[k])} {NUTR_UNIT(k)}
+              {k === 'kcal' || k === 'caffeine' ? r0(n[k]) : r1(n[k])} {NUTR_UNIT(k)}
             </td>
             {per100 && (
               <td>
@@ -299,7 +318,7 @@ function FoodPicker({ onPick, onMissing }: { onPick: (f: Food) => void; onMissin
       {error && <p className="warn-text">{error}</p>}
       {hits && !busy && (
         <>
-          <span className="lab">Online results (Open Food Facts)</span>
+          <span className="lab">Online results (Open Food Facts), Sweden first</span>
           {hits.length === 0 && <p className="muted small">Nothing found online. Try fewer words, scan the barcode, or add it from the pack.</p>}
           {hits.length > 0 && (
             <div className="card list flat">
@@ -320,7 +339,7 @@ function FoodPicker({ onPick, onMissing }: { onPick: (f: Food) => void; onMissin
                   <span className="grow">
                     {h.name}
                     <span className="muted small block">
-                      {[h.brand, h.detail, `${r0(h.food!.per100.kcal)} kcal, ${r0(h.food!.per100.protein)} g protein per 100 g`].filter(Boolean).join(' · ')}
+                      {[h.brand, h.detail, h.sweden ? 'sold in Sweden' : '', `${r0(h.food!.per100.kcal)} kcal, ${r0(h.food!.per100.protein)} g protein per 100 g`].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                 </button>
@@ -354,6 +373,7 @@ function FoodPicker({ onPick, onMissing }: { onPick: (f: Food) => void; onMissin
         </>
       )}
       {query && !mine.length && !builtin.length && !hits && <p className="muted small">Not in your foods. Tap Online to search the product database.</p>}
+      {hits && !busy && <ShopLinks query={query} groups={['grocery', 'pharmacy', 'sport']} />}
     </>
   )
 }
@@ -433,10 +453,10 @@ function FoodForm({ draft, onSave, saveLabel, note }: { draft: Partial<Food>; on
   const [n, setN] = useState<Partial<Nutr>>(draft.per100 ?? {})
   const [servingG, setServingG] = useState(draft.servingG ?? 0)
   const [servingName, setServingName] = useState(draft.servingName ?? 'serving')
-  const full: Nutr = { kcal: n.kcal ?? 0, protein: n.protein ?? 0, carbs: n.carbs ?? 0, fat: n.fat ?? 0, fibre: n.fibre, sugar: n.sugar, satFat: n.satFat, salt: n.salt }
+  const full: Nutr = { kcal: n.kcal ?? 0, protein: n.protein ?? 0, carbs: n.carbs ?? 0, fat: n.fat ?? 0, fibre: n.fibre, sugar: n.sugar, satFat: n.satFat, salt: n.salt, caffeine: n.caffeine || undefined, alcohol: n.alcohol || undefined }
   const implied = macroKcal(full)
   const off = full.kcal > 0 && implied > 0 && Math.abs(implied - full.kcal) > Math.max(25, full.kcal * 0.2)
-  const tooBig = NUTR_KEYS.filter((k) => k !== 'kcal' && (n[k] ?? 0) > 100)
+  const tooBig = NUTR_KEYS.filter((k) => k !== 'kcal' && k !== 'caffeine' && (n[k] ?? 0) > 100)
   return (
     <>
       {note && <p className="muted small">{note}</p>}
@@ -621,7 +641,7 @@ function LabelPhoto({ barcode, onSave }: { barcode?: string; onSave: (f: Omit<Fo
   )
 }
 
-type AddView = 'find' | 'scan' | 'photo' | 'new' | 'quick'
+type AddView = 'find' | 'scan' | 'photo' | 'new' | 'quick' | 'coffee' | 'drinks' | 'alcohol'
 /** Add something to a meal: pick a food, scan it, photograph its label, or type the numbers. */
 export function AddFoodSheet({ meal, day, first }: { meal: Meal; day: string; first?: AddView }) {
   const { set, open } = useStore()
@@ -638,6 +658,9 @@ export function AddFoodSheet({ meal, day, first }: { meal: Meal; day: string; fi
     ['find', 'Search'],
     ['scan', 'Scan barcode'],
     ['photo', 'Photo of label'],
+    ['coffee', 'Coffee'],
+    ['drinks', 'Drinks'],
+    ['alcohol', 'Alcohol'],
     ['new', 'New food'],
     ['quick', 'Quick add'],
   ]
@@ -677,6 +700,9 @@ export function AddFoodSheet({ meal, day, first }: { meal: Meal; day: string; fi
       {view === 'scan' && <ScanToFood onFood={setFood} onMissing={(code) => (setMissing(code), setView('photo'))} />}
       {view === 'photo' && <LabelPhoto barcode={missing || undefined} onSave={save} />}
       {view === 'new' && <FoodForm draft={{ barcode: missing || undefined }} saveLabel="Save food" onSave={save} note="Copy the per-100 g column from the pack. The food is saved for next time." />}
+      {view === 'coffee' && <CoffeeView meal={meal} day={day} onDone={() => open(null)} />}
+      {view === 'drinks' && <DrinkList key="soft" alcohol={false} meal={meal} day={day} onDone={() => open(null)} />}
+      {view === 'alcohol' && <DrinkList key="alc" alcohol meal={meal} day={day} onDone={() => open(null)} />}
       {view === 'quick' && (
         <>
           <p className="muted small">For a meal out or anything you only know roughly. It goes into the diary without being saved as a food.</p>
@@ -966,8 +992,8 @@ export function FoodEntrySheet({ id }: { id: string }) {
       {e.grams > 0 && (
         <div className="row gap fields">
           <label>
-            <NumInput decimal value={e.grams} onChange={(g) => g > 0 && change({ grams: g, n: scale(e.n, g / e.grams) })} />
-            grams
+            <NumInput decimal value={e.grams} onChange={(g) => g > 0 && change({ grams: g, ml: e.ml ? g : undefined, n: scale(e.n, g / e.grams) })} />
+            {e.ml ? 'ml' : 'grams'}
           </label>
           {food?.servingG ? (
             <label>
@@ -1091,6 +1117,12 @@ export function FoodTab() {
   const yesterday = dayKey(noon(day) - DAY)
   const copyFrom = entriesOn(state, yesterday)
   const trained = state.sessions.some((s) => dayKey(s.start) === day && s.items.length)
+  const suppCaffeine = supp.caffeine
+  const caffeine = (total.caffeine ?? 0) + suppCaffeine
+  const lateCaffeine = entries.filter((e) => new Date(e.t).getHours() >= 15).reduce((a, e) => a + (e.n.caffeine ?? 0), 0)
+  const dayAlcohol = total.alcohol ?? 0
+  const dayGlasses = glasses(dayAlcohol)
+  const weekGlasses = glasses(state.diary.filter((e) => e.t > noon(day) - 6.5 * DAY && e.t < noon(day) + 0.5 * DAY).reduce((a, e) => a + (e.n.alcohol ?? 0), 0))
   const burned = state.sessions.filter((s) => dayKey(s.start) === day).reduce((n, s) => n + sessionKcal(s, state.bodyKg), 0)
 
   const series = Array.from({ length: period }, (_, i) => dayKey(Date.now() - (period - 1 - i) * DAY)).map((d) => ({ d, n: dayNutrition(state, d).total }))
@@ -1168,7 +1200,9 @@ export function FoodTab() {
                 <span className="grow">
                   {e.name}
                   <span className="muted small block">
-                    {e.grams > 0 ? `${r0(e.grams)} g · ` : ''}P {r0(e.n.protein)} · C {r0(e.n.carbs)} · F {r0(e.n.fat)}
+                    {e.grams > 0 ? `${r0(e.grams)} ${e.ml ? 'ml' : 'g'} · ` : ''}P {r0(e.n.protein)} · C {r0(e.n.carbs)} · F {r0(e.n.fat)}
+                    {(e.n.caffeine ?? 0) >= 1 ? ` · ${r0(e.n.caffeine)} mg caffeine` : ''}
+                    {(e.n.alcohol ?? 0) > 0 ? ` · ${r1(glasses(e.n.alcohol))} std glass` : ''}
                   </span>
                 </span>
                 <span className="kc">{r0(e.n.kcal)}</span>
@@ -1213,6 +1247,54 @@ export function FoodTab() {
           <i style={{ width: `${Math.min(100, (water / 2500) * 100)}%` }} />
         </div>
       </div>
+
+      <div className="card">
+        <div className="row">
+          <h3 className="grow">
+            Caffeine <span className={caffeine > CAFFEINE_DAY ? 'warn-text small normal' : 'muted small normal'}>· {r0(caffeine)} / {CAFFEINE_DAY} mg</span>
+          </h3>
+          <button className="pill" onClick={() => open({ k: 'foodAdd', meal: mealNow(), day, first: 'coffee' })}>
+            + Coffee
+          </button>
+          <button className="pill" onClick={() => open({ k: 'foodAdd', meal: mealNow(), day, first: 'drinks' })}>
+            + Drink
+          </button>
+        </div>
+        <div className="track" role="img" aria-label={`Caffeine: ${r0(caffeine)} of ${CAFFEINE_DAY} mg`}>
+          <i className={caffeine > CAFFEINE_DAY ? 'over' : ''} style={{ width: `${Math.min(100, (caffeine / CAFFEINE_DAY) * 100)}%` }} />
+        </div>
+        {(lateCaffeine >= 50 || suppCaffeine >= 1) && (
+          <p className="muted small">
+            {suppCaffeine >= 1 && `Includes ${r0(suppCaffeine)} mg from supplements. `}
+            {lateCaffeine >= 50 && `${r0(lateCaffeine)} mg was after 15:00; caffeine takes about five hours to fall by half, so late cups can cost sleep and recovery.`}
+          </p>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="row">
+          <h3 className="grow">
+            Alcohol{' '}
+            <span className={weekGlasses >= RISK_WEEK || dayGlasses >= RISK_OCCASION ? 'warn-text small normal' : 'muted small normal'}>
+              · {r1(dayGlasses)} glass{dayGlasses === 1 ? '' : 'es'} today · {r1(weekGlasses)} in 7 days
+            </span>
+          </h3>
+          <button className="pill" onClick={() => open({ k: 'foodAdd', meal: mealNow(), day, first: 'alcohol' })}>
+            + Alcohol
+          </button>
+        </div>
+        <div className="track" role="img" aria-label={`Alcohol: ${r1(weekGlasses)} of ${RISK_WEEK} standard glasses in 7 days`}>
+          <i className={weekGlasses >= RISK_WEEK ? 'over' : ''} style={{ width: `${Math.min(100, (weekGlasses / RISK_WEEK) * 100)}%` }} />
+        </div>
+        {(dayAlcohol > 0 || weekGlasses > 0) && (
+          <p className="muted small">
+            {dayAlcohol > 0 && `Today: ${r0(dayAlcohol)} g of alcohol, ${r0(dayAlcohol * 7)} kcal from the alcohol itself. `}
+            A standard glass is 12 g of alcohol. The bar fills at {RISK_WEEK} glasses in 7 days, where Swedish guidance counts use as risky, as it does {RISK_OCCASION} or more on one occasion.
+          </p>
+        )}
+      </div>
+
+      <NicotineCard day={day} />
 
       <h2 className="rule">History</h2>
       <div className="chips">

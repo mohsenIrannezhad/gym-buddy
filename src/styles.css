@@ -2092,3 +2092,39 @@ svg.shaded .body-base {
 .card.list .st-swipe .row.supp {
   border-top: 0;
 }
+
+/* ---- drinks, nicotine, shop links ---- */
+.crow select.widesel,
+label.crow > select.widesel {
+  width: 190px;
+  max-width: 58vw;
+}
+.crow input.longtext {
+  width: 190px;
+  max-width: 58vw;
+  text-align: left;
+}
+.crow input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+a.chip {
+  text-decoration: none;
+  display: inline-block;
+}
+.shops .lab {
+  display: block;
+  margin-top: 8px;
+}
+.check {
+  align-items: center;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent);
+}

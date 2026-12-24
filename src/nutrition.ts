@@ -10,11 +10,15 @@ export interface Nutr {
   sugar?: number
   satFat?: number
   salt?: number
+  /** Milligrams. */
+  caffeine?: number
+  /** Grams of pure alcohol. */
+  alcohol?: number
 }
-export const NUTR_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'salt'] as const
+export const NUTR_KEYS = ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'sugar', 'satFat', 'salt', 'caffeine', 'alcohol'] as const
 export type NutrKey = (typeof NUTR_KEYS)[number]
-export const NUTR_LABEL: Record<NutrKey, string> = { kcal: 'Energy', protein: 'Protein', carbs: 'Carbohydrate', fat: 'Fat', fibre: 'Fibre', sugar: 'of which sugars', satFat: 'of which saturated', salt: 'Salt' }
-export const NUTR_UNIT = (k: NutrKey) => (k === 'kcal' ? 'kcal' : 'g')
+export const NUTR_LABEL: Record<NutrKey, string> = { kcal: 'Energy', protein: 'Protein', carbs: 'Carbohydrate', fat: 'Fat', fibre: 'Fibre', sugar: 'of which sugars', satFat: 'of which saturated', salt: 'Salt', caffeine: 'Caffeine', alcohol: 'Alcohol' }
+export const NUTR_UNIT = (k: NutrKey) => (k === 'kcal' ? 'kcal' : k === 'caffeine' ? 'mg' : 'g')
 
 export interface Food {
   id: string
@@ -49,6 +53,8 @@ export interface FoodEntry {
   grams: number
   /** What this entry contained, fixed at the time of logging. */
   n: Nutr
+  /** Set on drinks: the volume in millilitres. */
+  ml?: number
   note?: string
 }
 
@@ -69,14 +75,14 @@ export const ACTIVITY: [number, string, string][] = [
   [1.725, 'Very active', 'Physical job or daily hard training'],
 ]
 
-export const ZERO: Nutr = { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0, satFat: 0, salt: 0 }
+export const ZERO: Nutr = { kcal: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0, satFat: 0, salt: 0, caffeine: 0, alcohol: 0 }
 export const scale = (n: Nutr, f: number): Nutr => Object.fromEntries(NUTR_KEYS.filter((k) => n[k] !== undefined).map((k) => [k, n[k]! * f])) as unknown as Nutr
 export const sum = (list: Nutr[]): Nutr => list.reduce<Nutr>((a, n) => Object.fromEntries(NUTR_KEYS.map((k) => [k, (a[k] ?? 0) + (n[k] ?? 0)])) as unknown as Nutr, { ...ZERO })
 export const forGrams = (f: Pick<Food, 'per100'>, grams: number) => scale(f.per100, grams / 100)
 export const r0 = (n: number | undefined) => Math.round(n ?? 0)
 export const r1 = (n: number | undefined) => Math.round((n ?? 0) * 10) / 10
 /** Energy implied by the macros; a large gap from the stated energy points to a typing or reading error. */
-export const macroKcal = (n: Nutr) => n.protein * 4 + n.carbs * 4 + n.fat * 9
+export const macroKcal = (n: Nutr) => n.protein * 4 + n.carbs * 4 + n.fat * 9 + (n.alcohol ?? 0) * 7
 
 /** Per-100 g values of a recipe from its ingredients and the weight of the finished dish. */
 export function recipeNutr(ingredients: { grams: number; per100: Nutr }[], cookedG?: number): { per100: Nutr; total: Nutr; weight: number } {
@@ -219,6 +225,8 @@ export interface FoodHit {
   brand: string
   detail?: string
   image?: string
+  /** Sold in Sweden according to the database. */
+  sweden?: boolean
   /** Filled when the search result already carries nutrition values. */
   food?: Omit<Food, 'id'>
 }
@@ -229,14 +237,30 @@ const get = async (url: string) => {
   if (!r.ok) throw new Error(`The product database answered with an error (${r.status}). Try again in a moment.`)
   return r.json()
 }
+/** Open Food Facts search with products sold in Sweden first, then the rest of the world. Nothing is left out. */
+export async function offSearch(query: string, fields: string, size: number): Promise<{ hit: any; sweden: boolean }[]> {
+  const url = (q: string) => `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=${size}&fields=${fields}`
+  const [se, world] = await Promise.all([get(url(`${query} countries:"en:sweden"`)).catch(() => null), get(url(query))])
+  const seen = new Set<string>()
+  const out: { hit: any; sweden: boolean }[] = []
+  for (const [list, sweden] of [
+    [se?.hits ?? [], true],
+    [world.hits ?? [], false],
+  ] as const)
+    for (const hit of list) {
+      if (!hit.product_name || seen.has(hit.code)) continue
+      seen.add(hit.code)
+      out.push({ hit, sweden })
+    }
+  return out
+}
 export async function searchFoods(query: string): Promise<FoodHit[]> {
-  const j = await get(`https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=25&fields=code,product_name,brands,quantity,serving_quantity,nutriments,image_front_small_url`)
-  return (j.hits ?? [])
-    .filter((h: any) => h.product_name)
-    .map((h: any): FoodHit => {
+  const found = await offSearch(query, 'code,product_name,brands,quantity,serving_quantity,nutriments,image_front_small_url', 25)
+  return found
+    .map(({ hit: h, sweden }): FoodHit => {
       const brand = [h.brands].flat().filter(Boolean).map(tidy).join(', ')
       const food = fromOff({ ...h, brands: brand }, h.code)
-      return { code: h.code, name: h.product_name, brand, detail: h.quantity, image: h.image_front_small_url, food: emptyNutr(food.per100) ? undefined : food }
+      return { code: h.code, name: h.product_name, brand, detail: h.quantity, image: h.image_front_small_url, sweden, food: emptyNutr(food.per100) ? undefined : food }
     })
     .filter((h: FoodHit) => h.food)
 }
@@ -254,7 +278,7 @@ function fromOff(p: any, code: string): Omit<Food, 'id'> {
     name: p.product_name || 'Unnamed product',
     brand: String(p.brands ?? '').split(',')[0].trim() || undefined,
     barcode: String(p.code ?? code),
-    per100: { kcal: kcal ?? Math.round((v('proteins') ?? 0) * 4 + (v('carbohydrates') ?? 0) * 4 + (v('fat') ?? 0) * 9), protein: v('proteins') ?? 0, carbs: v('carbohydrates') ?? 0, fat: v('fat') ?? 0, fibre: v('fiber'), sugar: v('sugars'), satFat: v('saturated-fat'), salt: v('salt') },
+    per100: { kcal: kcal ?? Math.round((v('proteins') ?? 0) * 4 + (v('carbohydrates') ?? 0) * 4 + (v('fat') ?? 0) * 9), protein: v('proteins') ?? 0, carbs: v('carbohydrates') ?? 0, fat: v('fat') ?? 0, fibre: v('fiber'), sugar: v('sugars'), satFat: v('saturated-fat'), salt: v('salt'), caffeine: v('caffeine') !== undefined ? v('caffeine')! * 1000 : undefined, alcohol: v('alcohol') !== undefined ? v('alcohol')! * 0.789 : undefined },
     servingG: serving > 0 ? serving : undefined,
     servingName: serving > 0 ? 'serving' : undefined,
     source: 'off',

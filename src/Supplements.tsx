@@ -4,6 +4,7 @@ import { carrierNutrition, describe, EFFECTS, FORMS, hasTag, HowEditor, relate, 
 import { BRANDS, brandSite, CERTS, loadProduct, mentionedCerts, search, type Hit, type Product } from './products'
 import { Shell } from './Settings'
 import { NumInput, SwipeRow } from './shared'
+import { ShopLinks } from './ShopLinks'
 import { uid, useStore, type Dose, type State, type Supplement } from './store'
 import { fromU, toU, unitName } from './units'
 
@@ -401,6 +402,7 @@ export function AddSupplementSheet() {
           Not in the list? Add “{[brand, q.trim()].filter(Boolean).join(' ')}” by hand
         </button>
       )}
+      {hits && !busy && <ShopLinks query={[brand, q.trim()].filter(Boolean).join(' ')} groups={['pharmacy', 'sport']} />}
       {hits && hits.length > 0 && (
         <div className="card list flat">
           {hits.map((h) => (
