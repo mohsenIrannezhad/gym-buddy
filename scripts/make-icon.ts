@@ -27,7 +27,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 ${head}${half}
 <g transform="${mirror}">${head}${half}</g>
 </g>
-<g text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" fill="#ffffff" stroke="${BG}" stroke-width="16" stroke-linejoin="round" paint-order="stroke"><text x="256" y="318" font-size="150" letter-spacing="-2">GYM</text><text x="256" y="436" font-size="124" letter-spacing="-3">Buddy</text></g>
+<g text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" fill="#ffffff" stroke="${BG}" stroke-width="14" stroke-linejoin="round" paint-order="stroke"><text x="256" y="350" font-size="104" letter-spacing="0">GYM</text><text x="256" y="446" font-size="92" letter-spacing="0">BUDDY</text></g>
 </svg>
 `
 writeFileSync(new URL('../public/icon.svg', import.meta.url), svg)

@@ -397,9 +397,10 @@ function DayView({ day, onBack }: { day: Day; onBack: () => void }) {
 }
 
 export function WorkoutsTab() {
-  const { state, set, edit, open, setRestEnd } = useStore()
+  const { state, set, open, setRestEnd } = useStore()
   const [finished, setFinished] = useState<Session | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [fresh, setFresh] = useState<{ id: string; name: string } | null>(null)
   const upNext = nextDay(state.program, state.sessions)
   const day = state.program.find((d) => d.id === chosen)
 
@@ -450,7 +451,19 @@ export function WorkoutsTab() {
       </>
     )
 
-  if (day) return <DayView day={day} onBack={() => setChosen(null)} />
+  if (day)
+    return (
+      <DayView
+        day={day}
+        onBack={() => {
+          // A workout made with "+ New" and left untouched is not kept.
+          if (fresh && fresh.id === day.id && fresh.name === day.name && !day.items.length && !day.cardio?.length)
+            set((x) => ({ ...x, program: x.program.filter((d) => d.id !== day.id) }))
+          setFresh(null)
+          setChosen(null)
+        }}
+      />
+    )
 
   return (
     <>
@@ -464,7 +477,9 @@ export function WorkoutsTab() {
           aria-label="Add a workout"
           onClick={() => {
             const id = uid()
-            edit((p) => [...p, { id, name: `Day ${p.length + 1}`, items: [] }])
+            const name = `Day ${state.program.length + 1}`
+            set((x) => ({ ...x, program: [...x.program, { id, name, items: [] }] }))
+            setFresh({ id, name })
             setChosen(id)
           }}
         >

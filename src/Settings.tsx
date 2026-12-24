@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { cardioKcal, DEFAULT_KG, INTENSITY, metOf, SPORTS, usesPace } from './cardio'
 import { exercise } from './data/exercises'
 import type { Cardio } from './data/program'
-import { parseHevy, parseProgramText, type TextImport } from './importers'
+import { parseHevy, parseIronotes, parseProgramText, type HevyImport, type TextImport } from './importers'
 import { NumInput } from './shared'
 import { defaultProgram, normalise, uid, useStore, type Progression, type State } from './store'
 import { distName, fromDist, fromU, toDist, toU, unitName } from './units'
@@ -76,15 +76,15 @@ export function SettingsSheet() {
       alert('That file is not a Gym Buddy backup.')
     }
   }
-  const importHevy = async (f: File | undefined) => {
+  const importCsv = async (from: 'Hevy' | 'Ironotes', f: File | undefined) => {
     if (!f) return
     try {
-      const r = parseHevy(await f.text(), state.program)
+      const r: HevyImport = from === 'Hevy' ? parseHevy(await f.text(), state.program) : parseIronotes(await f.text(), state.program, state.unit === 'lb')
       if (!r.sessions.length) return alert('No workouts found in that file.')
       const have = new Set(state.sessions.map((s) => s.dayName + '|' + s.start))
       const fresh = r.sessions.filter((s) => !have.has(s.dayName + '|' + s.start))
       const made = Object.keys(r.created).length
-      if (!confirm(`Import ${fresh.length} workouts from Hevy?${r.sessions.length - fresh.length ? ` (${r.sessions.length - fresh.length} already imported are skipped.)` : ''}${made ? ` ${made} exercises not in the library will be added as custom exercises.` : ''}`))
+      if (!confirm(`Import ${fresh.length} workouts from ${from}?${r.sessions.length - fresh.length ? ` (${r.sessions.length - fresh.length} already imported are skipped.)` : ''}${made ? ` ${made} exercises not in the library will be added as custom exercises.` : ''}`))
         return
       set((s) => ({ ...s, custom: { ...r.created, ...s.custom }, sessions: [...s.sessions, ...fresh].sort((a, b) => a.start - b.start) }))
       alert(`Imported ${fresh.length} workouts.`)
@@ -108,7 +108,17 @@ export function SettingsSheet() {
           ))}
         </div>
       </div>
-      <p className="muted small">Changes how weights are shown and entered ({state.unit === 'lb' ? 'distances in miles' : 'distances in km'}). Logged data is converted, not lost.</p>
+      <div className="row setting">
+        <span className="grow">Distance unit</span>
+        <div className="segment small">
+          {(['m', 'km', 'mi'] as const).map((u) => (
+            <button key={u} className={state.dist === u ? 'on' : ''} onClick={() => set((s) => ({ ...s, dist: u }))}>
+              {u === 'm' ? 'metres' : u === 'km' ? 'km' : 'miles'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="muted small">Changes how weights and distances are shown and entered. Logged data is converted, not lost.</p>
       <div className="setting">
         <RestSelect />
       </div>
@@ -151,9 +161,17 @@ export function SettingsSheet() {
       </button>
       <label className="secondary file">
         Import sessions from Hevy (CSV)
-        <input type="file" accept=".csv,text/csv" onChange={(e) => importHevy(e.target.files?.[0])} />
+        <input type="file" accept=".csv,text/csv" onChange={(e) => importCsv('Hevy', e.target.files?.[0])} />
       </label>
       <p className="muted small">In Hevy: Profile → Settings → Export & Import Data → Export Workouts, then pick that file here.</p>
+      <label className="secondary file">
+        Import sessions from Ironotes (CSV)
+        <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={(e) => importCsv('Ironotes', e.target.files?.[0])} />
+      </label>
+      <p className="muted small">
+        In Ironotes, export your history as CSV and save it to the phone (Save to Files), then pick that file here. Weights without a unit
+        in the file are read as {unitName()}.
+      </p>
 
       <h3 className="section">Backup</h3>
       <p className="muted small">Everything is stored only in this browser. Export a backup file now and then.</p>
@@ -166,11 +184,22 @@ export function SettingsSheet() {
           <input type="file" accept="application/json" onChange={(e) => importBackup(e.target.files?.[0])} />
         </label>
       </div>
+      <h3 className="section">Reset</h3>
+      <button
+        className="secondary"
+        onClick={() =>
+          confirm('Put all settings back to their defaults (kg, metres, 90 s rest, prefill from the same workout, progression off)? Your workouts, log, food and supplements are kept.') &&
+          set((s) => ({ ...s, unit: 'kg', dist: 'm', restSec: 90, prefill: 'same', progression: { model: 'none', min: 8, max: 12, inc: 2.5 } }))
+        }
+      >
+        Reset to default settings
+      </button>
+      <p className="muted small">Units, rest timer, prefill and progression go back to how the app started. Nothing you logged is removed.</p>
       <button
         className="ghost wide"
-        onClick={() => confirm('Reset the program to the original four days? Logged workouts are kept.') && edit(defaultProgram, 'Program reset')}
+        onClick={() => confirm('Replace your workout plan with the original four days (Back, Shoulders, Chest, Legs & core)? Changes you made to the plan are lost. Logged workouts are kept.') && edit(defaultProgram, 'Workout plan restored')}
       >
-        Reset program to original
+        Restore the original workout plan
       </button>
     </Shell>
   )
@@ -273,9 +302,9 @@ export function PersonalDetails() {
       <div className="row setting">
         <span className="grow">Sex</span>
         <div className="segment small">
-          {(['m', 'f'] as const).map((s) => (
+          {(['m', 'f', 'x'] as const).map((s) => (
             <button key={s} className={p.sex === s ? 'on' : ''} onClick={() => setP({ sex: s })}>
-              {s === 'm' ? 'Male' : 'Female'}
+              {s === 'm' ? 'Male' : s === 'f' ? 'Female' : 'X'}
             </button>
           ))}
         </div>
@@ -296,6 +325,8 @@ export function PersonalDetails() {
       </div>
       <p className="muted small">
         Used for calorie estimates, food targets and supplement amounts. Stored only on this device.
+        {' X is for intersex, other, or if you prefer not to say'}
+        {p.sex === 'x' ? '; energy targets then use the midpoint of the male and female formulas.' : '.'}
         {bmi > 0 && ` Body mass index ${Math.round(bmi * 10) / 10}; it does not tell muscle from fat, so read it loosely if you lift.`}
       </p>
     </>

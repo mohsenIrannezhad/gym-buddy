@@ -5,7 +5,7 @@ import { createContext, useContext } from 'react'
 import type { Work } from './analysis'
 import type { Exercise } from './data/exercises'
 import { DEFAULT_PROGRAM, type Cardio, type Day } from './data/program'
-import { toU, unitName, type Unit } from './units'
+import { toU, unitName, type DistUnit, type Unit } from './units'
 
 export interface SessionSet {
   reps: number
@@ -93,6 +93,8 @@ export interface State {
   /** Where a new workout's sets come from: the last session of any workout, of the same workout, or the plan. */
   prefill: 'any' | 'same' | 'template'
   unit: Unit
+  /** Unit distances are shown and typed in; they are stored in km. */
+  dist: DistUnit
   progression: Progression
   supplements: Supplement[]
   doses: Dose[]
@@ -133,6 +135,7 @@ export function normalise(s: Partial<State> | null): State {
     restSec: typeof s?.restSec === 'number' ? s.restSec : 90,
     prefill: s?.prefill ?? 'same',
     unit: s?.unit === 'lb' ? 'lb' : 'kg',
+    dist: s?.dist === 'km' || s?.dist === 'mi' || s?.dist === 'm' ? s.dist : s?.unit === 'lb' ? 'mi' : 'm',
     progression: { model: 'none', min: 8, max: 12, inc: 2.5, ...s?.progression },
     supplements,
     doses,

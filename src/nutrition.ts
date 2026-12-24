@@ -53,7 +53,7 @@ export interface FoodEntry {
 }
 
 export interface Profile {
-  sex?: 'm' | 'f'
+  sex?: 'm' | 'f' | 'x'
   age?: number
   heightCm?: number
   /** Multiplier on resting energy use. */
@@ -101,7 +101,7 @@ export interface Targets {
 export function targets(p: Profile, kg: number): Targets {
   if (p.manual) return { ...p.manual, fibre: Math.round((p.manual.kcal / 1000) * 14), basis: 'manual' }
   if (!kg || !p.age || !p.heightCm || !p.sex) return { kcal: 2200, protein: kg ? Math.round(kg * 1.8) : 120, carbs: 260, fat: 70, fibre: 30, basis: 'default' }
-  const bmr = 10 * kg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'm' ? 5 : -161)
+  const bmr = 10 * kg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'm' ? 5 : p.sex === 'f' ? -161 : -78)
   const tdee = bmr * p.activity
   const kcal = Math.round((p.goal === 'lose' ? tdee * 0.82 : p.goal === 'gain' ? tdee * 1.1 : tdee) / 10) * 10
   const protein = Math.round(kg * (p.goal === 'lose' ? 2.0 : 1.8))

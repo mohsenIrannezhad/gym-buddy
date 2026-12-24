@@ -18,7 +18,7 @@ export function App() {
   const [state, setState] = useState<State>(load)
   useEffect(() => save(state), [state])
   setCustomExercises(state.custom)
-  setUnit(state.unit)
+  setUnit(state.unit, state.dist)
 
   const [tab, setTab] = useState<Tab>(() => {
     const h = location.hash.slice(1) as Tab
