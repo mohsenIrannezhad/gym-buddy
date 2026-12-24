@@ -37,14 +37,14 @@ export function ExerciseCard<S extends AnySet>(p: {
         {p.progress && <span className={'xprog' + (p.status === 'done' ? ' done' : '')}>{p.status === 'done' ? '✓ ' : ''}{p.progress}</span>}
       </button>
       <div className="row">
-        <button className="pill" onClick={() => p.onOpen('history')}>
-          History
+        <button className="pill" onClick={() => p.onOpen('howto')}>
+          How to
         </button>
         <button className="pill" onClick={() => p.onOpen('muscles')}>
           Muscles
         </button>
-        <button className="pill" onClick={() => p.onOpen('howto')}>
-          How to
+        <button className="pill" onClick={() => p.onOpen('history')}>
+          History
         </button>
         <span className="grow muted small right">{p.info}</span>
       </div>

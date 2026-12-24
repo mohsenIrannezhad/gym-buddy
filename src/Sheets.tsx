@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
-import { MovePreview, MoveThumb } from './Move'
+import { hasArt, MoveAnim, MoveArt, MoveThumb } from './Move'
 import { HowTo } from './HowTo'
 import { Chart } from './ChartPanel'
 import { roleFill, ROLE_COLOR, ROLE_LABEL } from './analysis'
@@ -60,7 +60,7 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
   }
 
   const parts = {
-    move: <MovePreview id={id} name={e.name} />,
+    move: <MoveArt id={id} name={e.name} />,
     muscles: (
       <>
       <BodyMap fill={roleFill(e)} picked={picked} onPick={pick} />
@@ -109,10 +109,16 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
       )}
       </>
     ),
-    howto: <HowTo id={id} name={e.name} />,
+    howto: (
+      <>
+        <MoveAnim id={id} name={e.name} />
+        <HowTo id={id} name={e.name} />
+      </>
+    ),
   }
-  const TITLE = { move: 'Movement', muscles: 'Muscles', howto: 'How to do it' }
-  const order: (keyof typeof parts)[] = first === 'muscles' ? ['muscles', 'move', 'howto'] : first === 'howto' ? ['howto', 'move', 'muscles'] : ['move', 'muscles', 'howto']
+  const TITLE = { move: 'Pictures', muscles: 'Muscles', howto: 'How to do it' }
+  const all: (keyof typeof parts)[] = first === 'muscles' ? ['muscles', 'move', 'howto'] : first === 'howto' ? ['howto', 'move', 'muscles'] : ['move', 'howto', 'muscles']
+  const order = all.filter((k) => k !== 'move' || hasArt(id))
 
   return (
     <Shell title={e.name}>

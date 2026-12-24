@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ART } from './data/art'
-import { exercise } from './data/exercises'
 import { moveFor, type Move, type Pose, type Prop } from './data/moves'
-import type { MuscleId } from './data/muscles'
 
 type Pt = [number, number]
 const rad = (d: number) => (d * Math.PI) / 180
@@ -18,24 +16,7 @@ const THIGH = 20
 const SHIN = 20
 const FOOT = 7
 
-/** Body parts of the figure, each coloured when one of its muscles works in the exercise. */
 type Part = 'upperArm' | 'forearm' | 'delt' | 'chest' | 'waist' | 'glute' | 'thigh' | 'shin' | 'none'
-const PART_MUSCLES: Record<Part, MuscleId[]> = {
-  upperArm: ['biceps', 'triceps'],
-  forearm: ['forearms'],
-  delt: ['front_delt', 'side_delt', 'rear_delt', 'rotator_cuff'],
-  chest: ['chest_upper', 'chest_lower', 'lats', 'mid_back', 'traps_upper'],
-  waist: ['abs', 'obliques', 'erectors'],
-  glute: ['glutes', 'abductors'],
-  thigh: ['quads', 'hamstrings', 'adductors'],
-  shin: ['calves'],
-  none: [],
-}
-type Roles = { primary: MuscleId[]; secondary: MuscleId[] }
-const tone = (part: Part, r?: Roles) => {
-  const ms = PART_MUSCLES[part]
-  return !r ? '' : ms.some((m) => r.primary.includes(m)) ? ' p' : ms.some((m) => r.secondary.includes(m)) ? ' s' : ''
-}
 
 /** One tapered piece of the body: from a to b, with a radius at each end. */
 interface Seg {
@@ -219,7 +200,7 @@ function Gear({ m, f, prop }: { m: Move; f: Frame; prop: Prop }) {
   )
 }
 
-function Figure({ m, f, roles, ghost }: { m: Move; f: Frame; roles?: Roles; ghost?: boolean }) {
+function Figure({ m, f, ghost }: { m: Move; f: Frame; ghost?: boolean }) {
   // Far-side limbs first, then the trunk, then the near side: each layer gets its outline
   // drawn under all of its fills, so pieces of one limb merge at the joints.
   const layers = [f.segs.filter((s) => s.far), f.segs.filter((s) => !s.far)]
@@ -238,7 +219,7 @@ function Figure({ m, f, roles, ghost }: { m: Move; f: Frame; roles?: Roles; ghos
           ))}
           {i === 1 && <circle cx={f.head[0]} cy={f.head[1]} r={5.3} className="mv-skin" />}
           {segs.map((s, j) => (
-            <path key={j} d={shape(s)} className={'mv-skin' + tone(s.part, ghost ? undefined : roles)} />
+            <path key={j} d={shape(s)} className="mv-skin" />
           ))}
         </g>
       ))}
@@ -270,7 +251,7 @@ function viewBox(m: Move): string {
   return `${(x0 + x1) / 2 - size / 2} ${(y0 + y1) / 2 - size / 2} ${size} ${size}`
 }
 
-function Scene({ m, p, roles, both }: { m: Move; p: number; roles?: Roles; both?: boolean }) {
+function Scene({ m, p, both }: { m: Move; p: number; both?: boolean }) {
   const vb = useMemo(() => viewBox(m), [m])
   return (
     <svg viewBox={vb} className="mv">
@@ -280,7 +261,7 @@ function Scene({ m, p, roles, both }: { m: Move; p: number; roles?: Roles; both?
       {m.cable && <circle cx={m.cable[0]} cy={m.cable[1]} r={2.4} className="mv-pad" />}
       {m.cable && m.view === 'front' && <circle cx={100 - m.cable[0]} cy={m.cable[1]} r={2.4} className="mv-pad" />}
       {both && <Figure m={m} f={frame(m, 0)} ghost />}
-      <Figure m={m} f={frame(m, p)} roles={roles} />
+      <Figure m={m} f={frame(m, p)} />
     </svg>
   )
 }
@@ -300,21 +281,46 @@ export function MoveThumb({ id, name }: { id: string; name: string }) {
   if (!m) return null
   return (
     <span className="movethumb" aria-hidden="true">
-      <Scene m={m} p={1} roles={exercise(id)} both />
+      <Scene m={m} p={1} both />
     </span>
   )
 }
 
-/**
- * The movement in its two positions. Where a licensed drawing exists it is shown, start and end
- * side by side; otherwise the app's own figure is animated between the two.
- */
-export function MovePreview({ id, name }: { id: string; name: string }) {
+/** The licensed start and end drawings of an exercise, with their credit; nothing when there are none. */
+export function MoveArt({ id, name }: { id: string; name: string }) {
   const art = ART[id]
+  if (!art) return null
+  return (
+    <figure className="moveart">
+      <div className="pair">
+        {art.files.map((f, i) => (
+          <span key={f}>
+            <img src={base + f} alt={`${name}, ${i === 0 ? 'start' : 'end'} position`} />
+            <small>{i === 0 ? 'Start' : 'End'}</small>
+          </span>
+        ))}
+      </div>
+      <figcaption>
+        Drawing: {art.by},{' '}
+        <a href={art.lic === 'CC BY-SA 3.0' ? 'https://creativecommons.org/licenses/by-sa/3.0/' : 'https://creativecommons.org/licenses/by-sa/4.0/'} target="_blank" rel="noreferrer">
+          {art.lic}
+        </a>
+        , via{' '}
+        <a href="https://wger.de" target="_blank" rel="noreferrer">
+          wger.de
+        </a>
+      </figcaption>
+    </figure>
+  )
+}
+export const hasArt = (id: string) => !!ART[id]
+
+/** The app's own figure moving between the start and end of the exercise. Tap to pause. */
+export function MoveAnim({ id, name }: { id: string; name: string }) {
   const m = moveFor(id, name)
   const [p, setP] = useState(1)
   const [on, setOn] = useState(true)
-  const animated = !!m && !art && on
+  const animated = !!m && on
   useEffect(() => {
     if (!animated) return
     let raf = 0
@@ -329,42 +335,14 @@ export function MovePreview({ id, name }: { id: string; name: string }) {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [animated])
-
-  if (art)
-    return (
-      <figure className="moveart">
-        <div className="pair">
-          {art.files.map((f, i) => (
-            <span key={f}>
-              <img src={base + f} alt={`${name}, ${i === 0 ? 'start' : 'end'} position`} />
-              <small>{i === 0 ? 'Start' : 'End'}</small>
-            </span>
-          ))}
-        </div>
-        <figcaption>
-          Drawing: {art.by},{' '}
-          <a href={art.lic === 'CC BY-SA 3.0' ? 'https://creativecommons.org/licenses/by-sa/3.0/' : 'https://creativecommons.org/licenses/by-sa/4.0/'} target="_blank" rel="noreferrer">
-            {art.lic}
-          </a>
-          , via{' '}
-          <a href="https://wger.de" target="_blank" rel="noreferrer">
-            wger.de
-          </a>
-        </figcaption>
-      </figure>
-    )
-  if (!m) return <p className="muted small">No movement picture for this exercise yet.</p>
-  const roles = exercise(id)
+  if (!m) return null
   return (
     <figure className="moveart">
       <button className="stage" onClick={() => setOn(!on)} aria-label={on ? 'Pause the movement' : 'Play the movement'}>
-        <Scene m={m} p={on ? p : 1} roles={roles} both={!on} />
+        <Scene m={m} p={on ? p : 1} both={!on} />
       </button>
-      <figcaption>
-        <span className="key p" /> working hardest <span className="key s" /> assisting · {on ? 'tap to pause' : 'tap to play'}
-      </figcaption>
+      <figcaption>{on ? 'Tap to pause' : 'Tap to play'}</figcaption>
     </figure>
   )
 }
-
 export const hasMove = (id: string, name: string) => !!ART[id] || !!moveFor(id, name)
