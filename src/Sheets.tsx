@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
 import { Chart } from './ChartPanel'
-import { roleFill, ROLE_COLOR, ROLE_HELP, ROLE_LABEL } from './analysis'
+import { roleFill, ROLE_COLOR, ROLE_LABEL } from './analysis'
 import { allExercises, exercise, groupOf, type Exercise } from './data/exercises'
 import { GROUPS, MUSCLES, MUSCLE_IDS, type MuscleId } from './data/muscles'
 import type { ProgramItem } from './data/program'
@@ -25,11 +25,15 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+
 const names = (ms: MuscleId[]) => (ms.length ? ms.map((m) => MUSCLES[m].name).join(', ') : '—')
 
 export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: string; index: number }; first?: 'history' }) {
   const { state, set, edit, open } = useStore()
   const e = exercise(id)
+  const [picked, setPicked] = useState<MuscleId | null>(null)
+  const pick = (m: MuscleId) => setPicked(picked === m ? null : m)
+  const roleOf = (x: Exercise, m: MuscleId) => (['primary', 'secondary', 'involved'] as const).find((r) => x[r].includes(m))
   const day = at && state.program.find((d) => d.id === at.dayId)
   const item = day?.items[at!.index]?.exerciseId === id ? day.items[at!.index] : undefined
 
@@ -61,18 +65,50 @@ export function ExerciseSheet({ id, at, first }: { id: string; at?: { dayId: str
           <h3 className="section">Muscles</h3>
         </>
       )}
-      <BodyMap fill={roleFill(e)} />
+      <BodyMap fill={roleFill(e)} picked={picked} onPick={pick} />
       <Legend />
-      <dl>
+      <div className="roles">
         {(['primary', 'secondary', 'involved'] as const).map((r) => (
-          <div key={r}>
-            <dt style={{ color: ROLE_COLOR[r] }}>
-              {ROLE_LABEL[r]}s <span className="muted normal">· {ROLE_HELP[r]}</span>
-            </dt>
-            <dd>{names(e[r])}</dd>
+          <div className="role" key={r}>
+            <span className="role-name" style={{ color: ROLE_COLOR[r] }}>
+              {ROLE_LABEL[r]}s
+            </span>
+            <div className="chips wrap">
+              {e[r].length === 0 && <span className="muted">—</span>}
+              {e[r].map((m) => (
+                <button key={m} className={'chip mus' + (picked === m ? ' on' : '')} style={picked === m ? undefined : { borderColor: ROLE_COLOR[r] }} onClick={() => pick(m)}>
+                  {MUSCLES[m].name}
+                </button>
+              ))}
+            </div>
           </div>
         ))}
-      </dl>
+      </div>
+      {picked && (
+        <div className="card flat">
+          <h3>{MUSCLES[picked].name}</h3>
+          <p className="muted small">
+            {MUSCLES[picked].group} · {roleOf(e, picked) ? `${ROLE_LABEL[roleOf(e, picked)!].toLowerCase()} in this exercise` : 'not used in this exercise'}. Outlined in white on the figure.
+          </p>
+          {(() => {
+            const others = [...new Set(state.program.flatMap((d) => d.items.map((x) => x.exerciseId)))].filter((x) => x !== id && roleOf(exercise(x), picked))
+            return others.length ? (
+              <>
+                <p className="small">Also trained in your plan by:</p>
+                {others.map((x) => (
+                  <button className="row link" key={x} onClick={() => (setPicked(null), open({ k: 'exercise', id: x }))}>
+                    <span className="dot" style={{ background: ROLE_COLOR[roleOf(exercise(x), picked)!] }} />
+                    <span className="grow">{exercise(x).name}</span>
+                    <span className="muted small nowrap">{ROLE_LABEL[roleOf(exercise(x), picked)!].toLowerCase()}</span>
+                  </button>
+                ))}
+              </>
+            ) : (
+              <p className="muted small">No other exercise in your plan trains it.</p>
+            )
+          })()}
+        </div>
+      )}
       {e.note && <p className="muted">{e.note}</p>}
       <button
         className="pill"

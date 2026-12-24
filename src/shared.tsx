@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { BodyMap } from './BodyMap'
-import { eff, heatFill, ROLE_COLOR, ROLE_LABEL, tally, type Work } from './analysis'
+import { eff, heatFill, ROLE_COLOR, ROLE_HELP, ROLE_LABEL, tally, type Work } from './analysis'
 import { distName, fromU, toDist, toU, unitName } from './units'
 import { cardioKcal, sessionKcal, strengthKcal } from './cardio'
 import { exercise } from './data/exercises'
@@ -157,19 +157,36 @@ export function SetTable(p: {
   )
 }
 
+/** The three role colours, with the explanation of the roles behind a Guide button. */
 export function Legend() {
+  const [guide, setGuide] = useState(false)
+  const roles = ['primary', 'secondary', 'involved'] as const
   return (
-    <div className="legend">
-      {(['primary', 'secondary', 'involved'] as const).map((r) => (
-        <span key={r}>
-          <span className="dot" style={{ background: ROLE_COLOR[r] }} />
-          {ROLE_LABEL[r]}
-        </span>
-      ))}
-    </div>
+    <>
+      <div className="legend">
+        {roles.map((r) => (
+          <span key={r}>
+            <span className="dot" style={{ background: ROLE_COLOR[r] }} />
+            {ROLE_LABEL[r]}
+          </span>
+        ))}
+        <button className={'guide-btn' + (guide ? ' on' : '')} onClick={() => setGuide(!guide)} aria-expanded={guide} aria-label="What the roles mean">
+          ?
+        </button>
+      </div>
+      {guide && (
+        <div className="card flat guide">
+          {roles.map((r) => (
+            <p key={r}>
+              <b style={{ color: ROLE_COLOR[r] }}>{ROLE_LABEL[r]}s</b> {ROLE_HELP[r]}
+            </p>
+          ))}
+          <p className="muted small">In the muscle totals a set counts 1 for its prime movers and 0.5 for its synergists; stabilisers are not counted.</p>
+        </div>
+      )}
+    </>
   )
 }
-
 export function Chips({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
     <div className="chips">

@@ -1655,3 +1655,85 @@ label.primary.file {
   border-top: 0;
 }
 
+
+/* ---- cardio fields: one per row ---- */
+.crow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 15px;
+}
+.crow input,
+.crow select {
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  min-width: 0;
+}
+.crow input {
+  width: 92px;
+  text-align: right;
+}
+.crow > select.grow {
+  font-weight: 600;
+}
+.crow label > select,
+label.crow > select {
+  width: 136px;
+}
+.crow .cunit {
+  width: 34px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cardio + .cardio {
+  margin-top: 6px;
+}
+
+/* ---- muscle roles in the exercise sheet ---- */
+.roles {
+  margin-top: 8px;
+}
+.role {
+  padding: 6px 0;
+}
+.role-name {
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.chip.mus {
+  padding: 6px 11px;
+  color: var(--text);
+  font-size: 13.5px;
+}
+.chip.mus.on {
+  color: var(--bg);
+}
+.guide-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+}
+.guide-btn.on {
+  background: var(--text);
+  color: var(--bg);
+}
+.legend {
+  align-items: center;
+}
+.guide p {
+  margin: 4px 0;
+  font-size: 13.5px;
+}

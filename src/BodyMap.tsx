@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BACK, DEEP_BACK, DEEP_FRONT, DETAIL_BACK, DETAIL_FRONT, FRONT, HEAD, SILHOUETTE, VIEWBOX, type Shape } from './data/bodyShapes'
 import type { MuscleId } from './data/muscles'
 
@@ -69,6 +69,15 @@ export function MiniMap({ fill }: { fill: Props['fill'] }) {
 /** Front and back figure with a switch between the surface muscles and the layer beneath them. */
 export function BodyMap(props: Props) {
   const [deep, setDeep] = useState(false)
+  const picked = props.picked
+  useEffect(() => {
+    if (!picked) return
+    const on = (list: Shape[][]) => list.some((l) => l.some(([m]) => m === picked))
+    const surface = on([FRONT, BACK])
+    const below = on([DEEP_FRONT, DEEP_BACK])
+    if (below && !surface) setDeep(true)
+    else if (surface && !below) setDeep(false)
+  }, [picked])
   const views: [string, Shape[], string[]][] = deep
     ? [
         ['Front, deep', DEEP_FRONT, []],

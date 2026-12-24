@@ -236,8 +236,8 @@ export function CardioFields({ c, onChange, onRemove }: { c: Cardio; onChange: (
   const estimate = cardioKcal({ ...c, kcal: undefined }, state.bodyKg)
   return (
     <div className="cardio">
-      <div className="row gap fields">
-        <select value={c.kind} onChange={(e) => onChange({ ...c, kind: e.target.value })} aria-label="Activity">
+      <div className="crow">
+        <select className="grow" value={c.kind} onChange={(e) => onChange({ ...c, kind: e.target.value })} aria-label="Activity">
           {!known && <option>{c.kind}</option>}
           {SPORTS.map(([group, list]) => (
             <optgroup key={group} label={group}>
@@ -247,44 +247,44 @@ export function CardioFields({ c, onChange, onRemove }: { c: Cardio; onChange: (
             </optgroup>
           ))}
         </select>
-        <label>
-          <NumInput value={c.minutes} onChange={(n) => onChange({ ...c, minutes: n })} />
-          min
-        </label>
-        <label>
-          <NumInput decimal value={toDist(c.km)} onChange={(n) => onChange({ ...c, km: fromDist(n) })} />
-          {distName()}
-        </label>
         {onRemove && (
-          <button className="minus" onClick={onRemove} aria-label="Remove cardio">
+          <button className="minus" onClick={onRemove} aria-label={`Remove ${c.kind}`}>
             −
           </button>
         )}
       </div>
-      <div className="row gap fields">
-        <label>
-          <select value={c.intensity ?? 'moderate'} disabled={usesPace(c)} onChange={(e) => onChange({ ...c, intensity: e.target.value as Cardio['intensity'] })}>
-            {INTENSITY.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-          {usesPace(c) ? 'effort, from your pace' : 'effort'}
-        </label>
-        <label>
-          <NumInput value={c.kcal ?? estimate} onChange={(n) => onChange({ ...c, kcal: n > 0 && n !== estimate ? n : undefined })} />
-          kcal {c.kcal === undefined ? '(estimate)' : '(yours)'}
-        </label>
-        {c.kcal !== undefined && (
-          <button className="pill" onClick={() => onChange({ ...c, kcal: undefined })}>
-            Use estimate
-          </button>
-        )}
-      </div>
-      <p className="muted small">
-        About {estimate} kcal: {Math.round(metOf(c) * 10) / 10} MET × {Math.round(toU(state.bodyKg || DEFAULT_KG))} {unitName()} × {c.minutes} min
-        {state.bodyKg ? '' : ' (weight assumed; add yours in Settings)'}. A rough figure, usually within about 20%. Type your own if a watch or machine gave one.
+      <label className="crow">
+        <span className="grow">Duration</span>
+        <NumInput value={c.minutes} onChange={(n) => onChange({ ...c, minutes: n })} />
+        <span className="cunit">min</span>
+      </label>
+      <label className="crow">
+        <span className="grow">Distance</span>
+        <NumInput decimal value={toDist(c.km)} onChange={(n) => onChange({ ...c, km: fromDist(n) })} />
+        <span className="cunit">{distName()}</span>
+      </label>
+      <label className="crow">
+        <span className="grow">Effort{usesPace(c) ? ' (from your pace)' : ''}</span>
+        <select value={c.intensity ?? 'moderate'} disabled={usesPace(c)} onChange={(e) => onChange({ ...c, intensity: e.target.value as Cardio['intensity'] })}>
+          {INTENSITY.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="crow">
+        <span className="grow">Energy {c.kcal === undefined ? '(estimate)' : '(yours)'}</span>
+        <NumInput value={c.kcal ?? estimate} onChange={(n) => onChange({ ...c, kcal: n > 0 && n !== estimate ? n : undefined })} />
+        <span className="cunit">kcal</span>
+      </label>
+      {c.kcal !== undefined && (
+        <button className="pill" onClick={() => onChange({ ...c, kcal: undefined })}>
+          Use the estimate ({estimate} kcal)
+        </button>
+      )}      <p className="muted small">
+        Rough estimate: {Math.round(metOf(c) * 10) / 10} MET × {Math.round(toU(state.bodyKg || DEFAULT_KG))} {unitName()} × {c.minutes} min
+        {state.bodyKg ? '' : ' (weight assumed; add yours in Settings)'}. Type your own if a watch or machine gave one.
       </p>
     </div>
   )
