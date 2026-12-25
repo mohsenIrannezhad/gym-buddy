@@ -18,7 +18,10 @@ export function Overview() {
   const { state } = useStore()
   const [period, setPeriod] = useState('7')
   const [all, setAll] = useState(false)
-  const n = Number(period)
+  // "All" runs from the first thing ever logged in any tab, at most two years back.
+  const first = Math.min(Date.now(), ...[state.sessions[0]?.start, state.diary[0]?.t, state.nicotine[0]?.t, state.weights[0]?.t, ...state.doses.map((d) => d.t)].filter((t): t is number => typeof t === 'number'))
+  const n = period === 'all' ? Math.min(730, Math.max(1, Math.floor((Date.now() - new Date(first).setHours(0, 0, 0, 0)) / DAY) + 1)) : Number(period)
+  const span = n === 1 ? 'today' : period === 'all' ? `all ${n} days` : `these ${n} days`
   const since = new Date(Date.now() - (n - 1) * DAY).setHours(0, 0, 0, 0)
   const days = Array.from({ length: n }, (_, i) => dayKey(Date.now() - i * DAY))
 
@@ -55,14 +58,14 @@ export function Overview() {
   return (
     <>
       <h2 className="rule">Overview</h2>
-      <Chips value={period} onChange={setPeriod} options={[['7', '7 days'], ['14', '14 days'], ['30', '30 days']]} />
+      <Chips value={period} onChange={setPeriod} options={[['1', 'Today'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['90', '3 months'], ['180', '6 months'], ['365', 'Year'], ['all', 'All']]} />
 
       <div className="card">
         <h3>
           Training <span className="muted small normal">· {sessions.length} workout{sessions.length === 1 ? '' : 's'}</span>
         </h3>
         {sessions.length === 0 ? (
-          <p className="muted small">No workouts in these {n} days.</p>
+          <p className="muted small">No workouts {n === 1 ? span : `in ${span}`}.</p>
         ) : (
           <>
             <p className="muted small">
@@ -87,10 +90,10 @@ export function Overview() {
 
       <div className="card">
         <h3>
-          Food <span className="muted small normal">· logged on {logged.length} of {n} days</span>
+          Food <span className="muted small normal">· logged on {logged.length} of {n} day{n === 1 ? '' : 's'}</span>
         </h3>
         {logged.length === 0 ? (
-          <p className="muted small">Nothing logged in the Food tab in these {n} days.</p>
+          <p className="muted small">Nothing logged in the Food tab {n === 1 ? span : `in ${span}`}.</p>
         ) : (
           <table className="facts kv">
             <tbody>
@@ -139,7 +142,7 @@ export function Overview() {
 
       <div className="card">
         <h3>
-          Supplements <span className="muted small normal">· days taken out of {n}</span>
+          Supplements <span className="muted small normal">· {n === 1 ? 'taken today' : `days taken out of ${n}`}</span>
         </h3>
         {state.supplements.length === 0 ? (
           <p className="muted small">No supplements added in the Supps tab.</p>
@@ -189,7 +192,7 @@ export function Overview() {
       )}
 
       <div className="card list">
-        {days.slice(0, all ? n : 7).map((d) => {
+        {days.slice(0, all ? 90 : 7).map((d) => {
           const f = food.find((x) => x.d === d)!
           const ws = state.sessions.filter((s) => dayKey(s.start) === d)
           const supps = new Set(state.doses.filter((x) => dayKey(x.t) === d).map((x) => x.suppId)).size
@@ -214,7 +217,7 @@ export function Overview() {
         })}
         {n > 7 && (
           <button className="row link accent centre-text" onClick={() => setAll(!all)}>
-            {all ? 'Show fewer days' : `Show all ${n} days`}
+            {all ? 'Show fewer days' : `Show ${Math.min(n, 90)} days`}
           </button>
         )}
       </div>
