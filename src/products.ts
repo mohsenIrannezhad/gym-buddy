@@ -254,13 +254,21 @@ const seAll = (): Promise<SeItem[]> =>
     .catch((): SeItem[] => ((catalogue = null), [])))
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
-export async function searchSe(query: string): Promise<Hit[]> {
+/** A brand name reduced to its letters and digits, so "Bio-Salma", "BioSalma" and "bio salma" are the same. */
+const squash = (s: string) => fold(s).replace(/[^a-z0-9]/g, '')
+/** True when the product's brand is the chosen brand, not merely a brand sharing a word with it. */
+export const isBrand = (h: Pick<Hit, 'brand' | 'name'>, brand: string) => {
+  const want = squash(brand)
+  return !want || h.brand.split(',').some((b) => squash(b) === want || squash(b).startsWith(want)) || squash(h.name).startsWith(want)
+}
+
+export async function searchSe(query: string, brand = ''): Promise<Hit[]> {
   const words = fold(query).split(/\s+/).filter(Boolean)
-  if (!words.length) return []
+  if (!words.length && !brand) return []
   return (await seAll())
     .filter((p) => {
       const text = fold(`${p.b} ${p.n}`)
-      return words.every((w) => text.includes(w))
+      return isBrand({ brand: p.b, name: p.n }, brand) && words.every((w) => text.includes(w))
     })
     .slice(0, 40)
     .map((p): Hit => ({ source: 'se', ref: p.u, brand: p.b, name: p.n, detail: `Swedish label${p.s ? `, ${p.s}` : ''}` }))
@@ -295,10 +303,11 @@ async function loadSe(ref: string): Promise<Product> {
 }
 
 /** Open Food Facts searches also look in the Swedish catalogue, whose hits come first. */
-export const search = async (source: Product['source'], q: string): Promise<Hit[]> => {
-  if (source === 'dsld') return searchDsld(q)
-  const [se, off] = await Promise.all([searchSe(q), searchOff(q).catch((e) => e as Error)])
+export const search = async (source: Product['source'], q: string, brand = ''): Promise<Hit[]> => {
+  const text = `${brand} ${q}`.trim()
+  if (source === 'dsld') return (await searchDsld(text)).filter((h) => isBrand(h, brand))
+  const [se, off] = await Promise.all([searchSe(q, brand), searchOff(text).catch((e) => e as Error)])
   if (off instanceof Error && !se.length) throw off
-  return [...se, ...(off instanceof Error ? [] : off)]
+  return [...se, ...(off instanceof Error ? [] : off.filter((h) => isBrand(h, brand)))]
 }
 export const loadProduct = (h: Pick<Hit, 'source' | 'ref'>) => (h.source === 'off' ? loadOff(h.ref) : h.source === 'se' ? loadSe(h.ref) : loadDsld(h.ref))

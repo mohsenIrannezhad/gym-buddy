@@ -326,7 +326,7 @@ export function AddSupplementSheet() {
     if (!text) return
     // A number of 8 to 14 digits is a barcode: open that product directly.
     if (/^\d{8,14}$/.test(q.trim())) return run('Looking up barcode…', async () => pick({ source: 'off', ref: q.trim() }))
-    return run('Searching…', async () => setHits(await search(source, text)))
+    return run('Searching…', async () => setHits(await search(source, q.trim(), b)))
   }
   const pick = async (h: Pick<Hit, 'source' | 'ref'>) =>
     run('Loading label…', async () => {
@@ -347,7 +347,7 @@ export function AddSupplementSheet() {
           onChange={(e) => {
             const next = e.target.value
             setBrand(next)
-            if (next) void run('Searching…', async () => setHits(await search(source, `${next} ${q}`.trim())))
+            if (next) void run('Searching…', async () => setHits(await search(source, q.trim(), next)))
           }}
         >
           <option value="">Any brand</option>
@@ -388,7 +388,7 @@ export function AddSupplementSheet() {
       </div>
       {busy && <p className="muted">{busy}</p>}
       {error && <p className="warn-text">{error}</p>}
-      {hits && !busy && hits.length === 0 && <p className="muted">Nothing found. Try fewer words, the other database, or the barcode from the pack.</p>}
+      {hits && !busy && hits.length === 0 && <p className="muted">Nothing found{brand ? ` from ${brand}` : ''}. Try fewer words, the other database, or the barcode from the pack.</p>}
       {hits && !busy && `${brand}${q}`.trim() && !/^\d{8,14}$/.test(q.trim()) && (
         <button
           className="secondary"
