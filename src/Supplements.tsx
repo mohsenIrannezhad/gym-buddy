@@ -374,7 +374,7 @@ export function AddSupplementSheet() {
             setHits(null)
           }}
         >
-          Open Food Facts (worldwide)
+          Sweden + Open Food Facts
         </button>
         <button
           className={source === 'dsld' ? 'on' : ''}
@@ -593,6 +593,11 @@ function ProductView({ s }: { s: Supplement }) {
 
       <h3 className="section">Ingredients</h3>
       <p className="small">{p.ingredients ?? <span className="muted">Not recorded in the database.</span>}</p>
+      {p.directions && (
+        <p className="small">
+          <strong>Directions on the label:</strong> {p.directions}
+        </p>
+      )}
       {p.allergens.length > 0 && (
         <p className="small">
           <strong>Allergens:</strong> {p.allergens.join(', ')}
@@ -644,7 +649,7 @@ function ProductView({ s }: { s: Supplement }) {
       <h3 className="section">Sources</h3>
       <div className="row gap wrap">
         <a className="pill" href={p.url} target="_blank" rel="noreferrer">
-          {p.source === 'off' ? 'Open Food Facts page ↗' : 'NIH label page ↗'}
+          {p.source === 'off' ? 'Open Food Facts page ↗' : p.source === 'se' ? 'Product page at Meds ↗' : 'NIH label page ↗'}
         </a>
         <a className="pill" href={site ?? `https://duckduckgo.com/?q=${encodeURIComponent(`${p.brand} ${p.name} official site`)}`} target="_blank" rel="noreferrer">
           {site ? `${p.brand} website ↗` : 'Find the brand’s page ↗'}
@@ -666,7 +671,7 @@ function ProductView({ s }: { s: Supplement }) {
         </button>
       </div>
       <p className="muted small">
-        Label data read on {new Date(p.fetched).toLocaleDateString()} from {p.source === 'off' ? 'Open Food Facts, a community database entered from the pack' : 'the NIH Dietary Supplement Label Database'}. Recipes
+        Label data read on {new Date(p.fetched).toLocaleDateString()} from {p.source === 'off' ? 'Open Food Facts, a community database entered from the pack' : p.source === 'se' ? 'the content table on the Swedish pharmacy Meds’ product page, in Swedish as printed' : 'the NIH Dietary Supplement Label Database'}. Recipes
         change, so the pack in your hand is the final word.
       </p>
     </>

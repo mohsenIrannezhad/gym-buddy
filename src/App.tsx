@@ -25,6 +25,17 @@ export function App() {
   setUnit(state.unit, state.dist)
   setFigure(state.figure, state.profile.sex === 'f')
 
+  // Zooming is off unless switched on in Settings. iOS ignores the viewport tag for pinching,
+  // so the touch-action class and the gesture handler are needed as well.
+  useEffect(() => {
+    document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, viewport-fit=cover' + (state.zoom ? '' : ', maximum-scale=1, user-scalable=no'))
+    document.documentElement.classList.toggle('nozoom', !state.zoom)
+    if (state.zoom) return
+    const stop = (e: Event) => e.preventDefault()
+    document.addEventListener('gesturestart', stop)
+    return () => document.removeEventListener('gesturestart', stop)
+  }, [state.zoom])
+
   const [tab, setTab] = useState<Tab>(() => {
     const h = location.hash.slice(1) as Tab
     return TABS.includes(h) ? h : 'workouts'

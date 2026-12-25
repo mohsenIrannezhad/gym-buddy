@@ -138,6 +138,17 @@ export function SettingsSheet() {
         </div>
       </div>
       <p className="muted small">Changes how weights and distances are shown and entered. Logged data is converted, not lost.</p>
+      <div className="row setting">
+        <span className="grow">Zoom</span>
+        <div className="segment small">
+          {([false, true] as const).map((z) => (
+            <button key={String(z)} className={state.zoom === z ? 'on' : ''} onClick={() => set((s) => ({ ...s, zoom: z }))}>
+              {z ? 'On' : 'Off'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="muted small">Off keeps the screen fixed like an app. On lets you pinch or double-tap to enlarge the page.</p>
       <div className="setting">
         <RestSelect />
       </div>
@@ -208,7 +219,7 @@ export function SettingsSheet() {
         className="secondary"
         onClick={() =>
           confirm('Put all settings back to their defaults (kg, metres, anatomy figure, 90 s rest, prefill from the same workout, progression off)? Your workouts, log, food and supplements are kept.') &&
-          set((s) => ({ ...s, unit: 'kg', dist: 'm', figure: 'shaded', restSec: 90, prefill: 'same', progression: { model: 'none', min: 8, max: 12, inc: 2.5 } }))
+          set((s) => ({ ...s, unit: 'kg', dist: 'm', figure: 'shaded', zoom: false, restSec: 90, prefill: 'same', progression: { model: 'none', min: 8, max: 12, inc: 2.5 } }))
         }
       >
         Reset to default settings

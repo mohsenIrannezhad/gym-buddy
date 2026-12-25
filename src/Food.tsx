@@ -1143,6 +1143,9 @@ export function FoodTab() {
         <button className="pill big" onClick={() => open({ k: 'targets' })}>
           Targets
         </button>
+        <button className="pill big" onClick={() => open({ k: 'settings' })} aria-label="Settings">
+          ⚙
+        </button>
       </div>
 
       <div className="row daynav">

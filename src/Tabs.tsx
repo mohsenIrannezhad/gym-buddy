@@ -9,6 +9,7 @@ import { Chips, dayOptions, MuscleOverview, num, SessionSummary } from './shared
 import { sessionStats, sessionWork, useStore, type State } from './store'
 import { cardioKcal, cardioName, sessionKcal } from './cardio'
 import { dayNutrition } from './Food'
+import { Overview } from './Overview'
 import { targets } from './nutrition'
 import { dayKey as localDay, takenIn } from './Supplements'
 import { distName, toDist, toU, unitName } from './units'
@@ -269,6 +270,8 @@ export function LogTab() {
           </div>
         </div>
       )}
+
+      <Overview />
 
       <h2 className="rule">Consistency</h2>
       <div className="card">

@@ -14,8 +14,8 @@ export interface Fact {
 }
 
 export interface Product {
-  source: 'off' | 'dsld'
-  /** Barcode (Open Food Facts) or label id (NIH). */
+  source: 'off' | 'dsld' | 'se'
+  /** Barcode (Open Food Facts), label id (NIH) or product page name (Swedish catalogue). */
   ref: string
   brand: string
   name: string
@@ -30,6 +30,8 @@ export interface Product {
   kcal?: number
   caffeineMg?: number
   ingredients?: string
+  /** How the maker says to take it, in the label's own language. */
+  directions?: string
   allergens: string[]
   /** Labels and certificates as recorded in the database. */
   labels: string[]
@@ -90,10 +92,6 @@ export const BRANDS: [name: string, site: string][] = [
   ['New Nordic', 'https://www.newnordic.se'],
   ['Möller’s', 'https://www.mollers.se'],
   ['Friggs', 'https://www.friggs.se'],
-  ['Apoteket', 'https://www.apoteket.se'],
-  ['Apotek Hjärtat', 'https://www.apotekhjartat.se'],
-  ['Kronans Apotek', 'https://www.kronansapotek.se'],
-  ['Apolosophy', 'https://www.apotea.se'],
 ]
 export const brandSite = (brand: string) => {
   const b = brand.toLowerCase()
@@ -233,5 +231,74 @@ export async function loadDsld(id: string): Promise<Product> {
   }
 }
 
-export const search = (source: Product['source'], q: string) => (source === 'off' ? searchOff(q) : searchDsld(q))
-export const loadProduct = (h: Pick<Hit, 'source' | 'ref'>) => (h.source === 'off' ? loadOff(h.ref) : loadDsld(h.ref))
+// ---- Swedish catalogue ----
+//
+// Content tables of supplements sold in Sweden, collected once from the public product pages of the
+// pharmacy Meds (meds.se) and shipped with the app as a file. Only what the label states is kept:
+// amounts per dose, ingredients and directions, in Swedish as printed.
+
+interface SeItem {
+  /** Brand, name, product page, dose the amounts are for, [nutrient, amount] rows, ingredients, directions. */
+  b: string
+  n: string
+  u: string
+  s?: string
+  f: [string, string][]
+  i?: string
+  d?: string
+}
+let catalogue: Promise<SeItem[]> | null = null
+const seAll = (): Promise<SeItem[]> =>
+  (catalogue ??= fetch('./se-products.json')
+    .then((r): Promise<SeItem[]> => (r.ok ? r.json() : Promise.reject()))
+    .catch((): SeItem[] => ((catalogue = null), [])))
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+export async function searchSe(query: string): Promise<Hit[]> {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  return (await seAll())
+    .filter((p) => {
+      const text = fold(`${p.b} ${p.n}`)
+      return words.every((w) => text.includes(w))
+    })
+    .slice(0, 40)
+    .map((p): Hit => ({ source: 'se', ref: p.u, brand: p.b, name: p.n, detail: `Swedish label${p.s ? `, ${p.s}` : ''}` }))
+}
+async function loadSe(ref: string): Promise<Product> {
+  const p = (await seAll()).find((x) => x.u === ref)
+  if (!p) throw new Error('That product is no longer in the Swedish catalogue.')
+  const amount = (re: RegExp, unit: RegExp) => {
+    const row = p.f.find(([name]) => re.test(name))
+    const m = row && unit.exec(row[1])
+    return m ? Number(m[1].replace(/\s/g, '').replace(',', '.')) : undefined
+  }
+  const pack = /(\d[\d,.]*\s*(?:tabletter|kapslar|tuggtabletter|brustabletter|sugtabletter|portioner|påsar|kg|g|ml|st))\s*$/i.exec(p.n)
+  return {
+    source: 'se',
+    ref,
+    brand: p.b,
+    name: p.n,
+    quantity: pack?.[1],
+    serving: p.s?.replace(/^per /, ''),
+    facts: p.f.map(([name, perServing]) => ({ name, perServing })),
+    protein: amount(/^protein/i, /([\d\s.,]+)\s*g\b/),
+    kcal: amount(/^(energi|energy)/i, /([\d\s.,]+)\s*kcal/i),
+    caffeineMg: amount(/koffein/i, /([\d\s.,]+)\s*mg/i),
+    ingredients: p.i,
+    directions: p.d,
+    allergens: [],
+    labels: [],
+    url: `https://www.meds.se/${p.u}`,
+    fetched: Date.now(),
+  }
+}
+
+/** Open Food Facts searches also look in the Swedish catalogue, whose hits come first. */
+export const search = async (source: Product['source'], q: string): Promise<Hit[]> => {
+  if (source === 'dsld') return searchDsld(q)
+  const [se, off] = await Promise.all([searchSe(q), searchOff(q).catch((e) => e as Error)])
+  if (off instanceof Error && !se.length) throw off
+  return [...se, ...(off instanceof Error ? [] : off)]
+}
+export const loadProduct = (h: Pick<Hit, 'source' | 'ref'>) => (h.source === 'off' ? loadOff(h.ref) : h.source === 'se' ? loadSe(h.ref) : loadDsld(h.ref))

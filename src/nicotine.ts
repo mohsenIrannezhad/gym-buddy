@@ -31,7 +31,9 @@ const P = (id: string, group: NicGroup, name: string, unit: string, mg: number, 
 
 export const NIC_PRODUCTS: NicProduct[] = [
   P('cigarette', 'smoked', 'Cigarette', 'cigarette', 12, 0.1, 20, 75, { note: 'A cigarette holds about 10 to 14 mg of nicotine; a smoker takes up about 1 to 1.5 mg of it.' }),
-  P('rolled', 'smoked', 'Hand-rolled cigarette', 'cigarette', 10, 0.12, 50, 190, { note: 'A 40 g pouch gives about 50 cigarettes.' }),
+  P('rolled', 'smoked', 'Rolling tobacco cigarette (hand-rolled)', 'cigarette', 10, 0.12, 50, 190, { strengths: [6, 8, 10, 12], note: 'A 40 g pouch of rolling tobacco gives about 50 cigarettes of 0.8 g; a thin one holds less nicotine, a thick one more. Rolled without a filter, more of it is taken up.' }),
+  P('rolled_filter', 'smoked', 'Rolling tobacco cigarette with filter', 'cigarette', 10, 0.1, 50, 215, { strengths: [6, 8, 10, 12], note: 'Pack price here is a 40 g pouch plus papers and filters for about 50 cigarettes.' }),
+  P('rolling_g', 'smoked', 'Rolling tobacco, by weight', 'g of tobacco', 13, 0.11, 40, 190, { note: 'For logging by how much of the pouch was used. Rolling tobacco holds about 13 mg of nicotine per gram.' }),
   P('cigarillo', 'smoked', 'Cigarillo', 'cigarillo', 30, 0.06, 10, 60),
   P('cigar', 'smoked', 'Cigar', 'cigar', 120, 0.03, 1, 90, { note: 'Cigar smoke is mostly not inhaled, so far less is taken up than the cigar contains.' }),
   P('pipe', 'smoked', 'Pipe', 'bowl', 30, 0.07, 15, 150),
@@ -73,4 +75,4 @@ export const absorbed = (e: NicEntry) => e.count * e.mg * e.absorb
 export const spent = (e: NicEntry) => e.count * e.cost
 /** Puffs are counted in tens so that one disposable does not dwarf everything else in "uses". */
 export const uses = (e: NicEntry) => (e.unit === 'puff' ? e.count / 10 : e.count)
-export const plural = (unit: string, n: number) => (n === 1 || /^ml /.test(unit) ? unit : unit.endsWith('ch') ? unit + 'es' : unit + 's')
+export const plural = (unit: string, n: number) => (n === 1 || /^(ml|g) /.test(unit) ? unit : unit.endsWith('ch') ? unit + 'es' : unit + 's')

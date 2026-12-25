@@ -113,6 +113,8 @@ export interface State {
   water: Record<string, number>
   weights: { t: number; kg: number }[]
   profile: Profile
+  /** Whether the page can be zoomed with two fingers or a double tap. */
+  zoom: boolean
   /** Smoking and nicotine use. */
   nicotine: NicEntry[]
   /** Most uses a day the user wants to stay under; 0 when not set. */
@@ -156,6 +158,7 @@ export function normalise(s: Partial<State> | null): State {
     water: s?.water ?? {},
     weights: Array.isArray(s?.weights) ? s.weights : [],
     profile: { activity: 1.375, goal: 'maintain', ...s?.profile },
+    zoom: s?.zoom === true,
     nicotine: Array.isArray(s?.nicotine) ? s.nicotine : [],
     nicLimit: typeof s?.nicLimit === 'number' ? s.nicLimit : 0,
   }

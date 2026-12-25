@@ -2128,3 +2128,9 @@ a.chip {
   flex: none;
   accent-color: var(--accent);
 }
+
+/* Zoom switched off in Settings: scrolling only, no pinch or double-tap zoom. */
+html.nozoom,
+html.nozoom body {
+  touch-action: pan-x pan-y;
+}
